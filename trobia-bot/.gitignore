@@ -5,3 +5,6 @@ data/*.db-wal
 data/*.db-shm
 __pycache__/
 *.pyc
+
+# Vídeos generados (pesados): se entregan aparte
+promo_videos/

@@ -218,7 +218,7 @@ def wordmark(img, text, cx, cy, size, tracking):
     return x, y, tw
 
 
-def banner(W=1920, H=1080, seed=7, title=None, subtitle="CYBER LOUNGE  //  GAMING"):
+def banner(W=1920, H=1080, seed=7, title=None, subtitle="CYBER LOUNGE  //  GAMING", bare=False):
     title = title or NAME
     rnd = random.Random(seed)
     img = vgrad((W, H), (5, 5, 9), PAL["bg_bot"])
@@ -246,27 +246,28 @@ def banner(W=1920, H=1080, seed=7, title=None, subtitle="CYBER LOUNGE  //  GAMIN
         rd.line((rx, ry, rx - 6, ry + rnd.randint(20, 46)), fill=PAL["rain"][:3] + (rnd.randint(18, 50),), width=1)
     img.alpha_composite(rain)
 
-    size = int(W * (0.155 if W > H else 0.185))
-    probe = ImageDraw.Draw(img)
-    while size > 40 and tracked_width(probe, title, font(size), int(size * 0.10)) > W * 0.80:
-        size -= 4                      # los nombres largos se reducen para caber
-    wordmark(img, title, cx, cy + int(R * 0.04), size, int(size * 0.10))
+    if not bare:
+        size = int(W * (0.155 if W > H else 0.185))
+        probe = ImageDraw.Draw(img)
+        while size > 40 and tracked_width(probe, title, font(size), int(size * 0.10)) > W * 0.80:
+            size -= 4                      # los nombres largos se reducen para caber
+        wordmark(img, title, cx, cy + int(R * 0.04), size, int(size * 0.10))
 
-    d = ImageDraw.Draw(img, "RGBA")
-    # barra de subtítulo
-    by, bh = int(H * 0.605), int(H * 0.075)
-    d.rectangle((0, by, W, by + bh), fill=(4, 4, 8, 215))
-    d.line((0, by, W, by), fill=RED + (255,), width=3)
-    d.line((0, by + bh, W, by + bh), fill=RED + (120,), width=2)
-    fsz = int(bh * 0.40)
-    while True:   # que quepa siempre (en vertical el ancho es menor)
-        fs = font(fsz, "bold")
-        trk = int(fsz * 0.45)
-        sw = tracked_width(d, subtitle, fs, trk)
-        if sw <= W * 0.86 or fsz <= 12:
-            break
-        fsz -= 2
-    tracked(d, cx - sw / 2, by + bh * 0.5 - fsz * 0.62, subtitle, fs, WHITE + (255,), trk)
+        d = ImageDraw.Draw(img, "RGBA")
+        # barra de subtítulo
+        by, bh = int(H * 0.605), int(H * 0.075)
+        d.rectangle((0, by, W, by + bh), fill=(4, 4, 8, 215))
+        d.line((0, by, W, by), fill=RED + (255,), width=3)
+        d.line((0, by + bh, W, by + bh), fill=RED + (120,), width=2)
+        fsz = int(bh * 0.40)
+        while True:   # que quepa siempre (en vertical el ancho es menor)
+            fs = font(fsz, "bold")
+            trk = int(fsz * 0.45)
+            sw = tracked_width(d, subtitle, fs, trk)
+            if sw <= W * 0.86 or fsz <= 12:
+                break
+            fsz -= 2
+        tracked(d, cx - sw / 2, by + bh * 0.5 - fsz * 0.62, subtitle, fs, WHITE + (255,), trk)
     # HUD
     m = int(min(W, H) * 0.045)
     brackets(img, m, int(min(W, H) * 0.07), max(3, int(min(W, H) * 0.005)), RED + (255,))
