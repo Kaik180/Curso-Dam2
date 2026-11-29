@@ -1631,6 +1631,7 @@ ANNOUNCE_KINDS = {
     "mantenimiento": ("MANTENIMIENTO", "gear", (90, 215, 255)),
     "importante":    ("IMPORTANTE", "warn", (255, 90, 100)),
     "actualizacion": ("ACTUALIZACIÓN", "bolt", (0, 200, 255)),
+    "tiktok":        ("TIKTOK", "note", (255, 60, 120)),
 }
 
 

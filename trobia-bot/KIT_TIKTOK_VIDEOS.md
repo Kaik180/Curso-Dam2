@@ -11,6 +11,32 @@ Se generan con `python tools/make_videos.py` (ver abajo) y se guardan en `promo_
 - El regalo de bienvenida (**+150 monedas y 1 orbe**) es real y lo entrega el bot a quien entra.
 - Los vídeos dicen **KIZUNA**. Si el servidor se queda con otro nombre: `python tools/make_videos.py --name NEXUS`.
 
+## Anuncio del lanzamiento (para el servidor)
+
+Publícalo el día 1, junto al primer vídeo. Ejecuta **`/anuncio`**, tipo **TikTok**, el canal de anuncios y, si quieres,
+el rol a mencionar. Cambia `@TU_USUARIO` por tu usuario real antes de enviar.
+
+**Título**
+```
+¡KIZUNA ya está en TikTok!
+```
+
+**Mensaje** (el primer párrafo sale en la tarjeta; el resto va completo en el mensaje)
+```
+Ya tenemos cuenta de TikTok: vídeos de los Trobimons, los eventos y todo lo que pasa en el servidor, hechos por y para la comunidad de la Comunitat Valenciana.
+
+📱 Síguenos: @TU_USUARIO
+🎬 Verás capturas legendarias, duelos 3v3, tutoriales cortos y los mejores momentos de los eventos.
+❤️ Dale a me gusta, comenta y comparte: cada vídeo ayuda a que más gente nos encuentre.
+🤝 Trae a tus amigos con /invitar: ganas 300 🪙 por cada persona que entre.
+
+Ací tens casa. ¡Vos esperem!
+```
+Vista previa de la tarjeta: `assets/brand/anuncio_tiktok.jpg`.
+
+Para celebrarlo, opcional: cuando salga el primer vídeo, lanza un drop con `/admin evento` (la primera persona en
+pulsar el botón gana las monedas que pongas). Solo si quieres; no es necesario para el anuncio.
+
 ## Orden de publicación y descripciones
 
 | Día | Vídeo | Descripción (copiar y pegar) |
