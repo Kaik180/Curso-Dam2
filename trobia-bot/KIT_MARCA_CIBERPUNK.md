@@ -23,27 +23,67 @@ python tools/make_brand.py --compare          # hoja con 6 colores para elegir
 
 ## 1. Anuncio de las mejoras (listo para publicar)
 
-Ejecuta **`/anuncio`**, elige el tipo **Actualización**, el canal de anuncios y, si quieres, un rol. En el formulario:
+Dos versiones. Cambia `@TU_USUARIO` por tu usuario de TikTok antes de enviar.
 
-**Título**
+### Versión corta, con `/anuncio` (tipo **Actualización**)
+Título:
 ```
 KIZUNA se actualiza: todo lo nuevo
 ```
-
-**Mensaje** (el primer párrafo sale en la tarjeta; la lista completa va en el mensaje)
+Mensaje (780 caracteres; el primer párrafo sale en la tarjeta y la lista completa va en el mensaje):
 ```
-Hemos renovado el servidor y el bot: tarjetas holográficas, misiones diarias, intercambios entre jugadores, eventos con tarjeta y más seguridad. Todo disponible ya.
+KIZUNA estrena identidad y un montón de novedades: tarjetas holográficas, misiones, intercambios, eventos, seguridad y vídeos en TikTok. Todo disponible ya.
 
-🎴 Tarjetas nuevas en perfil, capturas, combates y bienvenida.
+🎴 Tarjetas nuevas en /perfil, /cazar, combates, equipos y bienvenida.
 🐾 11 Trobimons con ilustraciones nuevas.
 📜 /misiones: 3 diarias y 3 semanales con premios y bonus.
 🔁 /intercambio: cambia Trobimons y monedas con otros jugadores.
 🪪 /presentacion: crea tu tarjeta y gana 150 🪙 la primera vez.
-🗓️ /eventos: eventos con tarjeta, asistencia y aviso 1 h antes.
+🗓️ /eventos: eventos con tarjeta, asistencia con botones y aviso 1 h antes.
 🛡️ Anti-raid y anti-spam para cuidar la comunidad.
-💾 Tus datos ahora tienen copia de seguridad automática.
+💾 Copias de seguridad automáticas de tus datos.
+🏅 39 logros, con dos nuevos por intercambiar.
+📱 Ya estamos en TikTok: @TU_USUARIO
 
-Pruébalo todo en <#1565494754006007808> y cuéntanos qué te parece.
+Pruébalo todo en <#1565494754006007808>.
+Ací tens casa. ¡Vos esperem!
+```
+
+### Versión larga, como mensaje normal en el canal de anuncios (1.758 caracteres, cabe en el límite de 2.000)
+```
+## 🔷 KIZUNA se actualiza: todo lo nuevo
+
+Hemos renovado el servidor y el bot de arriba abajo. Esto es lo que cambia:
+
+### 🎨 Nueva identidad
+**KIZUNA // Cyber Lounge & Gaming**: nuevo nombre, nueva imagen en cian y estética ciberpunk. *Kizuna* (絆) significa el vínculo que une a las personas.
+
+### 🎴 Tarjetas holográficas
+Rediseñadas por completo: tu **Gamer ID** en `/perfil`, los encuentros de `/cazar`, los combates, tu equipo y la bienvenida a los nuevos. Más claras y con más estilo.
+
+### 🐾 Trobimons
+**11 criaturas** con ilustraciones nuevas: Borealis, Krakencor, Mandrágor, Necrodrac, Astrobot, Pulsatrón, Cosmolión, Pinguhelado, Morsártica, Nubecilla y Tempestia.
+
+### 📜 Misiones y premios
+`/misiones`: **3 diarias y 3 semanales** con premios, bonus por completarlas todas y una **Caja Rara** semanal. Cóbralas antes del reinicio.
+
+### 🔁 Intercambios
+`/intercambio`: cambia Trobimons y monedas con otros jugadores, con confirmación de ambas partes. Dos logros nuevos: **Trato Hecho** y **Mercader**.
+
+### 🪪 Presentaciones
+`/presentacion`: crea tu tarjeta personal y se publica en el canal de presentaciones. **+150 🪙** la primera vez.
+
+### 🗓️ Eventos
+`/eventos` muestra lo próximo. Cada evento lleva su tarjeta, botones de asistencia (**Asistiré / Quizá / No puedo**) y un aviso una hora antes mencionando a quienes confirmaron.
+
+### 🛡️ Seguridad y datos
+**Anti-raid y anti-spam** activos para proteger la comunidad, y **copias de seguridad automáticas** para que no se pierdan tus monedas, tus Trobimons ni tu progreso.
+
+### 📱 TikTok
+Ya estamos en TikTok: **@TU_USUARIO**. Vídeos de capturas, duelos y eventos. Dale a me gusta, comenta y comparte.
+
+Pruébalo todo en <#1565494754006007808> y cuéntanos qué te parece. 💙
+**Ací tens casa. ¡Vos esperem!**
 ```
 
 ---
