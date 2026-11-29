@@ -20,7 +20,7 @@ Funciona mientras la ventana esté abierta y el ordenador encendido.
 | Categoría | Comandos |
 |---|---|
 | Economía | `/saldo` `/diario` `/trabajar` `/pagar` `/ranking` |
-| Perfil | `/perfil` `/logros` `/personalizar bio/color/titulo/insignia` |
+| Perfil | `/perfil` `/logros` `/personalizar bio/color/titulo/insignia` `/presentacion` |
 | Tienda | `/tienda` `/comprar` `/inventario` `/usar` `/cajas` `/abrir` |
 | Casino | `/moneda` `/dados` `/tragaperras` `/blackjack` `/ppt` `/duelo` |
 | Gratis | `/trivia` `/adivina` `/ppt` |

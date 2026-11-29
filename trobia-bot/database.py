@@ -67,6 +67,19 @@ class Database:
                 first_at   REAL    NOT NULL DEFAULT 0,
                 PRIMARY KEY (user_id, species_id)
             );
+            CREATE TABLE IF NOT EXISTS intros (
+                user_id    INTEGER PRIMARY KEY,
+                age        TEXT NOT NULL DEFAULT '',
+                city       TEXT NOT NULL DEFAULT '',
+                style      TEXT NOT NULL DEFAULT '',
+                music      TEXT NOT NULL DEFAULT '',
+                anime      TEXT NOT NULL DEFAULT '',
+                game       TEXT NOT NULL DEFAULT '',
+                quote      TEXT NOT NULL DEFAULT '',
+                channel_id INTEGER NOT NULL DEFAULT 0,
+                message_id INTEGER NOT NULL DEFAULT 0,
+                updated_at REAL NOT NULL DEFAULT 0
+            );
             CREATE TABLE IF NOT EXISTS processed_interactions (
                 interaction_id INTEGER PRIMARY KEY,
                 created_at     REAL NOT NULL
@@ -431,6 +444,36 @@ class Database:
                 self.register_trobidex(to_uid, row["species_id"])
             return True
         return False
+
+    # ------------------------------------------------------------ presentaciones
+    INTRO_FIELDS = ("age", "city", "style", "music", "anime", "game", "quote")
+
+    def get_intro(self, uid: int) -> dict:
+        """Devuelve la tarjeta de presentación guardada (vacía si no existe)."""
+        row = self.conn.execute("SELECT * FROM intros WHERE user_id = ?", (uid,)).fetchone()
+        if row:
+            return dict(row)
+        return {"user_id": uid, **{f: "" for f in self.INTRO_FIELDS}, "channel_id": 0, "message_id": 0, "updated_at": 0}
+
+    def save_intro(self, uid: int, **fields):
+        """Crea o actualiza solo los campos indicados (age, city, style, music, anime, game, quote)."""
+        clean = {k: str(v).strip() for k, v in fields.items() if k in self.INTRO_FIELDS}
+        self.conn.execute("INSERT OR IGNORE INTO intros (user_id) VALUES (?)", (uid,))
+        if clean:
+            sets = ", ".join(f"{k} = ?" for k in clean)
+            self.conn.execute(
+                f"UPDATE intros SET {sets}, updated_at = ? WHERE user_id = ?",
+                (*clean.values(), time.time(), uid),
+            )
+        self.conn.commit()
+
+    def set_intro_message(self, uid: int, channel_id: int, message_id: int):
+        self.conn.execute("INSERT OR IGNORE INTO intros (user_id) VALUES (?)", (uid,))
+        self.conn.execute(
+            "UPDATE intros SET channel_id = ?, message_id = ? WHERE user_id = ?",
+            (int(channel_id), int(message_id), uid),
+        )
+        self.conn.commit()
 
     def claim_interaction(self, interaction_id: int) -> bool:
         """Garantiza atómicamente que cada interacción de Discord se procese exactamente 1 sola vez."""

@@ -14,7 +14,7 @@
 | ⚔️ **Combate 3v3, Torre y Objetos** | `/mascota entrenar` · `/mascota torre` (Torre de Campeones) · `/mascota combatir` · `/mascota objeto` · `/mascota habilidad` |
 | 💰 **Economía y Tienda** | `/saldo` · `/diario` · `/trabajar` · `/pagar` · `/ranking` · `/tienda` · `/comprar` · `/inventario` · `/usar` · `/cajas` · `/abrir` |
 | 🎰 **Casino y Minijuegos** | `/moneda` · `/dados` · `/tragaperras` · `/blackjack` · `/duelo` · `/ppt` · `/trivia` · `/adivina` |
-| 👤 **Perfil, Logros y Guía** | `/perfil` · `/logros` · `/personalizar` · `/ayuda` · `/guia` · `/admin publicar_guia` |
+| 👤 **Perfil, Logros y Guía** | `/perfil` · `/logros` · `/personalizar` · `/presentacion` · `/ayuda` · `/guia` · `/admin publicar_guia` |
 
 ---
 

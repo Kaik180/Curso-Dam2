@@ -476,6 +476,45 @@ def _icon(img, name, cx, cy, s, col):
         _line(img, (cx + r * 0.7, cy - r * 0.7), (cx - r * 0.7, cy + r * 0.7), col, max(2, int(s * 0.18)))
     elif name == "star":
         _poly(img, _star_pts(cx, cy, s), fill=col)
+    elif name == "cake":
+        _poly(img, P([(-0.85, 0.05), (0.85, 0.05), (0.85, 0.95), (-0.85, 0.95)]), fill=col)
+        _poly(img, P([(-0.85, 0.05), (0.85, 0.05), (0.85, 0.3), (-0.85, 0.3)]), fill=_lighten(col, 0.55))
+        for cxx in (-0.45, 0.0, 0.45):
+            _poly(img, P([(cxx - 0.07, -0.5), (cxx + 0.07, -0.5), (cxx + 0.07, 0.05), (cxx - 0.07, 0.05)]), fill=_lighten(col, 0.3))
+            _ell(img, (cx + (cxx - 0.13) * r, cy - 0.98 * r, cx + (cxx + 0.13) * r, cy - 0.5 * r), fill=(255, 200, 70))
+    elif name == "pin":
+        _poly(img, P([(-0.55, 0.0), (0.55, 0.0), (0.0, 1.0)]), fill=col)
+        _ell(img, (cx - 0.7 * r, cy - 1.0 * r, cx + 0.7 * r, cy + 0.4 * r), fill=col)
+        _ell(img, (cx - 0.27 * r, cy - 0.57 * r, cx + 0.27 * r, cy - 0.03 * r), fill=(24, 26, 38))
+    elif name == "mask":
+        _ell(img, (cx - r, cy - r, cx + r, cy + r), fill=col)
+        for ex in (-0.38, 0.38):
+            _ell(img, (cx + (ex - 0.14) * r, cy - 0.4 * r, cx + (ex + 0.14) * r, cy - 0.08 * r), fill=(24, 26, 38))
+        pts = [(math.cos(math.radians(a)) * 0.55, 0.12 + math.sin(math.radians(a)) * 0.45) for a in range(20, 161, 10)]
+        for i in range(len(pts) - 1):
+            _line(img, (cx + pts[i][0] * r, cy + pts[i][1] * r), (cx + pts[i + 1][0] * r, cy + pts[i + 1][1] * r), (24, 26, 38), max(2, int(s * 0.12)))
+    elif name == "note":
+        _ell(img, (cx - 0.85 * r, cy + 0.3 * r, cx - 0.1 * r, cy + 0.95 * r), fill=col)
+        _poly(img, P([(-0.2, 0.62), (-0.04, 0.62), (-0.04, -0.85), (-0.2, -0.85)]), fill=col)
+        _poly(img, P([(-0.04, -0.85), (0.85, -0.45), (0.85, -0.1), (-0.04, -0.45)]), fill=col)
+    elif name == "tv":
+        _rr(img, (cx - r, cy - 0.65 * r, cx + r, cy + 0.9 * r), max(2, int(s * 0.14)), fill=col)
+        _rr(img, (cx - 0.78 * r, cy - 0.43 * r, cx + 0.5 * r, cy + 0.68 * r), max(1, int(s * 0.08)), fill=(24, 26, 38))
+        _ell(img, (cx + 0.62 * r, cy - 0.1 * r, cx + 0.84 * r, cy + 0.12 * r), fill=_darken(col, 0.4))
+        _line(img, (cx - 0.1 * r, cy - 0.65 * r), (cx - 0.6 * r, cy - 1.0 * r), col, max(1, int(s * 0.08)))
+        _line(img, (cx + 0.1 * r, cy - 0.65 * r), (cx + 0.6 * r, cy - 1.0 * r), col, max(1, int(s * 0.08)))
+    elif name == "gamepad":
+        _rr(img, (cx - r, cy - 0.55 * r, cx + r, cy + 0.6 * r), max(3, int(s * 0.3)), fill=col)
+        _poly(img, P([(-0.62, -0.1), (-0.32, -0.1), (-0.32, -0.3), (-0.12, -0.3), (-0.12, -0.1), (0.0, -0.1), (0.0, 0.12),
+                      (-0.12, 0.12), (-0.12, 0.3), (-0.32, 0.3), (-0.32, 0.12), (-0.62, 0.12)]), fill=(24, 26, 38))
+        for bx, by in ((0.5, -0.2), (0.7, 0.05), (0.3, 0.05)):
+            _ell(img, (cx + (bx - 0.1) * r, cy + (by - 0.1) * r, cx + (bx + 0.1) * r, cy + (by + 0.1) * r), fill=(24, 26, 38))
+    elif name == "user":
+        _ell(img, (cx - 0.38 * r, cy - 0.95 * r, cx + 0.38 * r, cy - 0.2 * r), fill=col)
+        _mpaint(img, (int(cx - r), int(cy), int(cx + r), int(cy + r)),
+                lambda d, sc, ox, oy: d.pieslice((int(0.0), int(0.0), int(2 * r) * sc - 1, int(2 * r) * sc - 1 + int(r * sc)), 180, 360, fill=255), col)
+    elif name == "sparkle":
+        _poly(img, P([(0, -1), (0.2, -0.2), (1, 0), (0.2, 0.2), (0, 1), (-0.2, 0.2), (-1, 0), (-0.2, -0.2)]), fill=col)
     elif name == "diamond":
         _poly(img, P([(0, -1), (0.8, 0), (0, 1), (-0.8, 0)]), fill=col)
 
@@ -1276,4 +1315,126 @@ def render_welcome_card(member_name: str, member_count: int, inviter_name: Optio
         _txt(d, sx + 14, sy + 70, _fit(desc, _font(11), sw_ - 24), _font(11), (205, 212, 232))
 
     fname = "welcome_trobia.jpg"
+    return _to_discord_file(img, fname), f"attachment://{fname}"
+
+
+# =====================================================================
+# 7. TARJETA DE PRESENTACIÓN DE USUARIO (/presentacion)
+# =====================================================================
+_MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+
+
+def _txt_tracked(d, x, y, s, font, fill, tracking=2) -> int:
+    """Texto en mayúsculas con espaciado entre letras (estilo etiqueta)."""
+    x0 = x
+    for ch in _clean(s):
+        d.text((x, y), ch, font=font, fill=fill)
+        x += _tw(ch, font) + tracking
+    return x - x0
+
+
+def _sparkle(img, x, y, size, col, alpha=200):
+    _icon(img, "sparkle", x, y, size, (*col[:3], alpha))
+
+
+def render_intro_card(
+    display_name: str,
+    guild_name: str,
+    member_since: Optional[str],
+    fields: list,
+    accent: tuple = (150, 110, 255),
+    avatar_bytes: Optional[bytes] = None,
+    quote: str = "",
+) -> tuple[discord.File, str]:
+    """Tarjeta de presentación. `fields` = [(icono, ETIQUETA, valor), ...]; se omiten los vacíos."""
+    W = 900
+    pad, gap = 40, 16
+    tile_w = (W - 2 * pad - gap) // 2
+    f_lab, f_val, f_q = _font(11, weight="black"), _font(18, weight="bold"), _font(17, weight="medium")
+
+    tiles = []
+    for icon, label, value in fields:
+        value = _clean(value, 140)
+        if value:
+            lines = _wrap(value, f_val, tile_w - 36, 3)
+            tiles.append((icon, label, lines))
+    quote = _clean(quote, 160)
+    q_lines = _wrap(quote, f_q, W - 2 * pad - 40, 3) if quote else []
+
+    # ---- medir alturas por fila (2 columnas)
+    def tile_h(lines):
+        return 40 + len(lines) * 24 + 12
+
+    rows = [tiles[i:i + 2] for i in range(0, len(tiles), 2)]
+    rows_h = [max(tile_h(t[2]) for t in row) for row in rows]
+    head_h = 214
+    body_h = sum(rows_h) + gap * max(0, len(rows_h) - 1)
+    quote_h = (44 + len(q_lines) * 24) if q_lines else 0
+    H = head_h + body_h + (gap + quote_h if quote_h else 0) + 64
+
+    acc2 = _mix(accent, (130, 90, 255), 0.5)
+    img = _canvas(W, H, [(150, 110, 420, 320, accent, 100), (W - 100, H - 80, 460, 340, acc2, 70)], dots=False)
+    d = ImageDraw.Draw(img, "RGBA")
+
+    _frame(img, (10, 10, W - 10, H - 10), 30, accent, acc2, fill=(18, 19, 29, 236), width=2)
+
+    # ---- avatar con órbitas y destellos
+    cx, cy, rad = 112, 112, 58
+    for orbit, a in ((rad + 22, 70), (rad + 46, 38), (rad + 72, 18)):
+        _ell(img, (cx - orbit, cy - orbit, cx + orbit, cy + orbit), outline=(*accent, a), width=1)
+    _halo(img, (cx - rad, cy - rad, cx + rad, cy + rad), accent, blur=18, alpha=190, r=rad)
+    _ell(img, (cx - rad - 7, cy - rad - 7, cx + rad + 7, cy + rad + 7), fill=_grad((2 * rad + 14, 2 * rad + 14), _lighten(accent, 0.4), accent, "d"))
+    _ell(img, (cx - rad - 3, cy - rad - 3, cx + rad + 3, cy + rad + 3), fill=(18, 19, 29))
+    av = _avatar_image(avatar_bytes, rad * 2)
+    if av is not None:
+        _ell(img, (cx - rad, cy - rad, cx + rad, cy + rad), fill=av)
+    else:
+        _ell(img, (cx - rad, cy - rad, cx + rad, cy + rad), fill=_grad((rad * 2, rad * 2), _darken(accent, 0.2), _darken(accent, 0.65), "d"))
+        _txt(d, cx, cy, (_clean(display_name)[:1] or "?").upper(), _font(54, weight="black"), TEXT, align="c", valign="m")
+    for sx, sy, sz in ((cx + 84, cy - 78, 14), (cx - 92, cy + 62, 10), (W - 70, 46, 16), (W - 130, 150, 9), (cx + 190, 26, 9)):
+        _sparkle(img, sx, sy, sz, _lighten(accent, 0.5))
+
+    # ---- cabecera
+    tx = 214
+    guild = _clean(guild_name, 40).upper() or "LA COMUNIDAD"
+    _txt_tracked(d, tx, 62, f"SE PRESENTA EN {guild}"[:52], _font(12, weight="black"), (*_lighten(accent, 0.25), 255), tracking=2)
+    name = _clean(display_name, 40) or "Nuevo miembro"
+    for size in (46, 42, 38, 34, 30, 26):
+        fn = _font(size, weight="black")
+        if _tw(name, fn) <= W - tx - 36:
+            break
+    name = _fit(name, fn, W - tx - 36)
+    _txt(d, tx, 86, name, fn, TEXT, shadow=True)
+    if member_since:
+        _icon(img, "user", tx + 8, 152, 15, MUTED)
+        _txt(d, tx + 24, 152, f"Miembro desde {member_since}", _font(15, weight="medium"), MUTED, valign="m")
+
+    # ---- casillas
+    y = head_h
+    for row, rh in zip(rows, rows_h):
+        for ci, (icon, label, lines) in enumerate(row):
+            x = pad + ci * (tile_w + gap)
+            if len(row) == 1:
+                tw_ = W - 2 * pad
+            else:
+                tw_ = tile_w
+            _rr(img, (x, y, x + tw_, y + rh), 18, fill=(*PANEL_HI, 235), outline=(*accent, 62), width=1)
+            _rr(img, (x, y, x + tw_, y + rh), 18, fill=_grad((tw_, rh), (*accent, 26), (*accent, 0), "d"))
+            _icon(img, icon, x + 28, y + 26, 18, _lighten(accent, 0.3))
+            _txt_tracked(d, x + 48, y + 19, label, f_lab, (*_lighten(accent, 0.3), 255), tracking=1)
+            for li, line in enumerate(lines):
+                _txt(d, x + 20, y + 42 + li * 24, line, f_val, TEXT)
+        y += rh + gap
+
+    # ---- frase
+    if q_lines:
+        _rr(img, (pad, y, W - pad, y + quote_h), 18, fill=(*PANEL, 235), outline=(*accent, 50), width=1)
+        _rr(img, (pad + 14, y + 14, pad + 18, y + quote_h - 14), 2, fill=accent)
+        _txt_tracked(d, pad + 32, y + 12, "SOBRE MÍ", f_lab, (*_lighten(accent, 0.3), 255), tracking=1)
+        for li, line in enumerate(q_lines):
+            _txt(d, pad + 32, y + 34 + li * 24, line, f_q, (214, 220, 238))
+
+    _txt(d, W // 2, H - 30, "NEXUS · crea la tuya con /presentacion", _font(11, weight="medium"), DIM, align="c", valign="m")
+
+    fname = "intro_card.jpg"
     return _to_discord_file(img, fname), f"attachment://{fname}"
