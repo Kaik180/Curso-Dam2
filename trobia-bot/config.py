@@ -48,11 +48,11 @@ CURRENCY = "🪙"
 CURRENCY_NAME = "trobicoins"
 STARTING_COINS = 500
 
-# Colores
-COLOR_MAIN = 0xFF7F11     # naranja valenciano
+# Colores (KIZUNA Cyberpunk)
+COLOR_MAIN = 0x00C8FF     # Cian Neón KIZUNA
 COLOR_OK = 0x2ECC71
-COLOR_ERROR = 0xE74C3C
-COLOR_INFO = 0x3498DB
+COLOR_ERROR = 0xFF3C78   # Rosa Neón de Alerta KIZUNA
+COLOR_INFO = 0x00C8FF
 
 # Economía
 DAILY_BASE = 200

@@ -279,7 +279,7 @@ def build_help_embed(section: str = "general") -> discord.Embed:
 
     # --------------------------------------------------------- 1. VISTA GENERAL
     e = discord.Embed(
-        title="🍊 Enciclopedia y Centro de Ayuda de Trobia Bot",
+        title="🌐 Enciclopedia y Terminal de Ayuda // KIZUNA",
         description=(
             "¡Bienvenido/a! Aquí tienes **toda la información del bot guardada y organizada**.\n"
             "👇 **Usa el menú desplegable de abajo** para consultar las **30 criaturas**, las **30 pasivas**, "

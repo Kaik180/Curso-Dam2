@@ -29,7 +29,7 @@ log = logging.getLogger("trobia")
 
 
 STATUS_CYCLE = itertools.cycle([
-    ("playing", "✦ /ayuda · /guia · NEXUS"),
+    ("playing", "✦ /ayuda · /guia · KIZUNA"),
     ("playing", "🐾 Cazando 48 Trobimons con /cazar"),
     ("playing", "🛡️ Equipos 3v3 en /equipo ver"),
     ("playing", "🏯 Torre de Campeones en /mascota torre"),
@@ -37,7 +37,7 @@ STATUS_CYCLE = itertools.cycle([
     ("playing", "🎰 /blackjack · /tragaperras"),
     ("playing", "🎁 Abriendo cajas con /abrir"),
     ("competing", "⚔️ Duelos en /duelo y /mascota combatir"),
-    ("watching", "📖 El /trobidex de NEXUS"),
+    ("watching", "📖 El /trobidex de KIZUNA"),
 ])
 
 

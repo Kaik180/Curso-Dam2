@@ -100,7 +100,7 @@ class Profile(commands.Cog):
         embed.add_field(name="✨ Potenciadores", value="\n".join(boosts) if boosts else "-# Ninguno activo", inline=True)
 
         embed.set_image(url=card_url)
-        embed.set_footer(text="NEXUS · /personalizar para cambiar tu estilo")
+        embed.set_footer(text="KIZUNA // /personalizar para cambiar tu estilo")
         await interaction.followup.send(embed=embed, file=card_file)
 
     # ---------------------------------------------------------------- logros
