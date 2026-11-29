@@ -44,6 +44,9 @@ ACHIEVEMENTS = [
     {"id": "trobidex_20",       "name": "Zoólogo/a de Élite",    "emoji": "📗", "stat": "trobidex",        "goal": 20, "reward": 4000,  "desc": "Descubre 20 especies en el Trobidex."},
     {"id": "trobidex_35",       "name": "Sabio/a de la Fauna",   "emoji": "📙", "stat": "trobidex",        "goal": 35, "reward": 9000,  "desc": "Descubre 35 especies en el Trobidex."},
     {"id": "trobidex_completo", "name": "Profesor/a de trobia",  "emoji": "📖", "stat": "trobidex",        "goal": 48, "reward": 25000, "desc": "Descubre las 48 especies en el Trobidex."},
+    # Comercio
+    {"id": "trato_hecho",       "name": "Trato Hecho",           "emoji": "🤝", "stat": "trades_done",     "goal": 1,  "reward": 300,   "desc": "Completa tu primer /intercambio."},
+    {"id": "mercader",          "name": "Mercader",              "emoji": "🧳", "stat": "trades_done",     "goal": 25, "reward": 3000,  "desc": "Completa 25 intercambios."},
 ]
 
 ACH_BY_ID = {a["id"]: a for a in ACHIEVEMENTS}

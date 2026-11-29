@@ -458,7 +458,7 @@ class Database:
     def transfer_pet(self, from_uid: int, to_uid: int, pet_uid: int) -> bool:
         self.ensure_user(to_uid)
         cur = self.conn.execute(
-            "UPDATE user_pets SET user_id = ?, is_active = 0 WHERE user_id = ? AND pet_uid = ?",
+            "UPDATE user_pets SET user_id = ?, is_active = 0, team_slot = 0 WHERE user_id = ? AND pet_uid = ?",
             (to_uid, from_uid, int(pet_uid)),
         )
         self.conn.commit()
@@ -468,6 +468,74 @@ class Database:
                 self.register_trobidex(to_uid, row["species_id"])
             return True
         return False
+
+    def tradeable_pets(self, uid: int) -> list[dict]:
+        """Mascotas que se pueden intercambiar: ni compañero activo ni en el equipo."""
+        return [p for p in self.get_pets(uid) if not p["is_active"] and not p["team_slot"]]
+
+    def trade_problem(self, a: int, b: int, a_pet: int | None, b_pet: int | None,
+                      a_coins: int = 0, b_coins: int = 0) -> str | None:
+        """Comprueba si el intercambio es posible. Devuelve el motivo si no lo es."""
+        if a == b:
+            return "No puedes intercambiar contigo mismo."
+        self.ensure_user(a)
+        self.ensure_user(b)
+        for uid, pet_uid in ((a, a_pet), (b, b_pet)):
+            if pet_uid is None:
+                continue
+            row = self.get_pet(uid, pet_uid)
+            if row is None:
+                return f"<@{uid}> ya no tiene ese Trobimon."
+            if row["is_active"] or row["team_slot"]:
+                return f"<@{uid}> tiene ese Trobimon en su equipo o como compañero activo."
+            if len(self.get_pets(uid)) <= 1:
+                return f"<@{uid}> no puede quedarse sin Trobimons."
+        for uid, coins in ((a, a_coins), (b, b_coins)):
+            if coins < 0 or self.get_coins(uid) < coins:
+                return f"<@{uid}> no tiene monedas suficientes."
+        return None
+
+    def execute_trade(self, a: int, b: int, a_pet: int | None, b_pet: int | None,
+                      a_coins: int = 0, b_coins: int = 0) -> str | None:
+        """Intercambio atómico entre `a` y `b` (a da a_pet+a_coins; b da b_pet+b_coins).
+
+        Devuelve None si salió bien o el motivo del fallo (en ese caso no cambia nada).
+        Los objetos y habilidades equipados vuelven al inventario de su dueño anterior.
+        """
+        problem = self.trade_problem(a, b, a_pet, b_pet, a_coins, b_coins)
+        if problem:
+            return problem
+        pets = {uid: self.get_pet(uid, pet_uid) for uid, pet_uid in ((a, a_pet), (b, b_pet)) if pet_uid is not None}
+        try:
+            for uid, other in ((a, b), (b, a)):
+                row = pets.get(uid)
+                if not row:
+                    continue
+                for it in (row["held_item"], row["extra_skill"]):
+                    if it:
+                        self.conn.execute(
+                            """INSERT INTO inventory (user_id, item_id, qty) VALUES (?, ?, 1)
+                               ON CONFLICT(user_id, item_id) DO UPDATE SET qty = qty + 1""",
+                            (uid, it),
+                        )
+                self.conn.execute(
+                    """UPDATE user_pets SET user_id = ?, is_active = 0, team_slot = 0,
+                       held_item = NULL, extra_skill = NULL WHERE user_id = ? AND pet_uid = ?""",
+                    (other, uid, row["pet_uid"]),
+                )
+                self.conn.execute(
+                    "INSERT OR IGNORE INTO trobidex (user_id, species_id, first_at) VALUES (?, ?, ?)",
+                    (other, row["species_id"], time.time()),
+                )
+            for uid, other, coins in ((a, b, a_coins), (b, a, b_coins)):
+                if coins:
+                    self.conn.execute("UPDATE users SET coins = coins - ? WHERE user_id = ?", (coins, uid))
+                    self.conn.execute("UPDATE users SET coins = coins + ? WHERE user_id = ?", (coins, other))
+            self.conn.commit()
+        except Exception:
+            self.conn.rollback()
+            raise
+        return None
 
     # ------------------------------------------------------------ presentaciones
     INTRO_FIELDS = ("age", "city", "style", "music", "anime", "game", "quote")

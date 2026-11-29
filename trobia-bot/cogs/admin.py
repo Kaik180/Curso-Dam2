@@ -265,11 +265,11 @@ def build_help_embed(section: str = "general") -> discord.Embed:
             inline=False,
         )
         e.add_field(
-            name="👤 Perfil, Personalización y 35 Logros",
+            name="👤 Perfil, Personalización y 39 Logros",
             value=(
                 "• **`/perfil [usuario]`** — Nivel, XP, racha, logros y cosméticos.\n"
                 "• **`/presentacion`** — Crea tu tarjeta de presentación y publícala en el canal de presentaciones.\n"
-                "• **`/logros [usuario]`** — Consulta los **35 logros** con premios de hasta `18.000` monedas.\n"
+                "• **`/logros [usuario]`** — Consulta los **39 logros** con premios de hasta `18.000` monedas.\n"
                 "• **`/misiones`** — 3 misiones **diarias** y 3 **semanales** con premios y bonus; se cobran con un botón.\n"
                 "• **`/personalizar [bio|color|titulo|insignia]`** — Equipa tus colores, títulos e insignias."
             ),
@@ -300,6 +300,11 @@ def build_help_embed(section: str = "general") -> discord.Embed:
     e.add_field(
         name="⭐ Trobimons Repetidos (Estrellas 1★-5★ y Portal)",
         value="`/mascota fusionar` `/mascota liberar` `/mascota repetidos` `/mascota prodigioso`",
+        inline=False,
+    )
+    e.add_field(
+        name="🔁 Comercio entre jugadores",
+        value="`/intercambio` — da y/o pide un Trobimon y monedas; la otra persona acepta o rechaza con un botón.",
         inline=False,
     )
     e.add_field(

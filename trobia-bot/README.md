@@ -40,6 +40,7 @@ el de Render se pisarían las copias. Un despliegue puede perder como mucho los 
 | Perfil | `/perfil` `/logros` `/misiones` `/personalizar bio/color/titulo/insignia` `/presentacion` |
 | Tienda | `/tienda` `/comprar` `/inventario` `/usar` `/cajas` `/abrir` |
 | Casino | `/moneda` `/dados` `/tragaperras` `/blackjack` `/ppt` `/duelo` |
+| Mascotas | `/cazar` `/mascota …` `/equipo …` `/intercambio` |
 | Gratis | `/trivia` `/adivina` `/ppt` |
 | Admin | `/admin monedas` `/admin objeto` `/admin evento` `/admin backup` |
 | Ayuda | `/ayuda` |

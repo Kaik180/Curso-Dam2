@@ -1523,3 +1523,67 @@ def render_quests_card(display_name: str, daily: list, weekly: list, daily_bonus
 
     fname = "misiones.jpg"
     return _to_discord_file(img, fname), f"attachment://{fname}"
+
+
+# =====================================================================
+# 9. BANNER DE INTERCAMBIO (/intercambio)
+# =====================================================================
+def _trade_side(img, d, x0, x1, name, col, side, caption):
+    """Un lado del intercambio: nombre, retrato de la mascota (o monedas) y detalles."""
+    w = x1 - x0
+    cx = (x0 + x1) // 2
+    f_cap = _font(11, weight="black")
+    cap_w = sum(_tw(ch, f_cap) + 2 for ch in caption) - 2
+    _txt_tracked(d, cx - cap_w // 2, 24, caption, f_cap, (*_lighten(col, 0.3), 255), tracking=2)
+    _txt(d, cx, 54, _fit(_clean(name, 22) or "ENTRENADOR", _font(24, weight="black"), w - 30),
+         _font(24, weight="black"), TEXT, align="c", valign="m")
+    box = (cx - 105, 84, cx + 105, 294)
+    pet, coins = side.get("pet"), int(side.get("coins") or 0)
+    if pet:
+        sp = CREATURES[pet["species_id"]]
+        el_col = ELEMENT_COLORS.get(sp["element"], col)
+        _halo(img, box, el_col, blur=16, alpha=120, r=24)
+        _art_tile(img, sp["id"], box, 24, border=_grad((210, 210), _lighten(el_col, 0.3), el_col, "d"), border_w=3)
+        _holo(img, box, 24, RARITY_HOLO.get(sp["rarity"], 8))
+        _chip(img, d, box[0] + 10, box[1] + 10, f"NV {pet.get('level', 1)}", INK, (*el_col, 240),
+              _font(12, weight="black"), h=24, px=10)
+        _txt(d, cx, 312, _fit(_clean(pet.get("nickname") or sp["name"], 22), _font(20, weight="black"), w - 20),
+             _font(20, weight="black"), TEXT, align="c", valign="m")
+        stars = int(pet.get("stars") or 0)
+        sw = MAX_STARS * 19 - 5
+        _stars(img, cx - sw // 2, 330, stars, MAX_STARS, size=14, gap=5)
+    else:
+        _rr(img, box, 24, fill=(*PANEL, 235), outline=(*(GOLD if coins else DIM), 90), width=2)
+        if coins:
+            _halo(img, (cx - 50, 150, cx + 50, 230), GOLD, blur=18, alpha=110, r=40)
+            _icon(img, "coin", cx, 175, 74, GOLD)
+            _txt(d, cx, 250, f"{coins:,}".replace(",", "."), _font(30, weight="black"), GOLD, align="c", valign="m")
+        else:
+            _txt(d, cx, 189, "NADA", _font(26, weight="black"), DIM, align="c", valign="m")
+            _txt(d, cx, 220, "(un regalo)", _font(14, weight="medium"), DIM, align="c", valign="m")
+    if pet and coins:
+        label = f"+ {coins:,} MONEDAS".replace(",", ".")
+        f = _font(13, weight="black")
+        _chip(img, d, cx - (_tw(label, f) + 28) // 2, 356, label, INK, (*GOLD, 255), f, h=28, px=14)
+
+
+def render_trade_banner(a_name: str, b_name: str, a_side: dict, b_side: dict) -> tuple[discord.File, str]:
+    """`a_side`/`b_side` = {"pet": pet|None, "coins": int}: lo que da cada persona."""
+    W, H = 1000, 410
+    ca, cb = (255, 150, 40), (140, 100, 255)
+    img = _canvas(W, H, [(170, 150, 420, 320, ca, 90), (830, 260, 420, 320, cb, 90)], dots=False)
+    d = ImageDraw.Draw(img, "RGBA")
+    _frame(img, (10, 10, W - 10, H - 10), 30, ca, cb, fill=(18, 19, 29, 238), width=2)
+    _holo(img, (10, 10, W - 10, H - 10), 30, 10)
+    _trade_side(img, d, 30, 440, a_name, ca, a_side, "OFRECE")
+    _trade_side(img, d, 560, 970, b_name, cb, b_side, "DA A CAMBIO")
+    # flechas de intercambio
+    mx, my = W // 2, 190
+    _halo(img, (mx - 40, my - 40, mx + 40, my + 40), GOLD, blur=18, alpha=90, r=40)
+    _ell(img, (mx - 40, my - 40, mx + 40, my + 40), fill=(*INK, 255), outline=(*GOLD, 200), width=2)
+    _poly(img, [(mx - 22, my - 12), (mx + 6, my - 12), (mx + 6, my - 22), (mx + 24, my - 6), (mx + 6, my + 8),
+                (mx + 6, my - 2), (mx - 22, my - 2)], fill=GOLD)
+    _poly(img, [(mx + 22, my + 12), (mx - 6, my + 12), (mx - 6, my + 22), (mx - 24, my + 6), (mx - 6, my - 8),
+                (mx - 6, my + 2), (mx + 22, my + 2)], fill=_lighten(GOLD, 0.2))
+    fname = "intercambio.jpg"
+    return _to_discord_file(img, fname), f"attachment://{fname}"

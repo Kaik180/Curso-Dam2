@@ -22,7 +22,7 @@ from utils import error_embed
 if sys.platform == "win32":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-EXTENSIONS = ["cogs.economy", "cogs.profile", "cogs.shop", "cogs.boxes", "cogs.games", "cogs.fun", "cogs.pets", "cogs.growth", "cogs.admin", "cogs.autoroles", "cogs.intro", "cogs.quests"]
+EXTENSIONS = ["cogs.economy", "cogs.profile", "cogs.shop", "cogs.boxes", "cogs.games", "cogs.fun", "cogs.pets", "cogs.growth", "cogs.admin", "cogs.autoroles", "cogs.intro", "cogs.quests", "cogs.trade"]
 PID_FILE = os.path.join(config.BASE_DIR, "data", "bot.pid")
 
 log = logging.getLogger("trobia")
