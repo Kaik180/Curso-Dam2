@@ -1,0 +1,231 @@
+{
+  "colors": {
+    "title": "🎨 Color de Nombre",
+    "description": "Elige tu color personalizado para tu nombre en el chat",
+    "custom_id": "autoroles:colors",
+    "max_values": 1,
+    "min_values": 1,
+    "exclusive": true,
+    "options": [
+      {
+        "label": "🌸 Sakura",
+        "value": "1576627268774797336",
+        "description": "Rosa pastel aesthetic",
+        "emoji": "🌸"
+      },
+      {
+        "label": "💜 Amatista",
+        "value": "1576627270280552530",
+        "description": "Púrpura real vibrante",
+        "emoji": "💜"
+      },
+      {
+        "label": "⚡ Neón Cyan",
+        "value": "1576627271735971926",
+        "description": "Cian eléctrico cyberpunk",
+        "emoji": "⚡"
+      },
+      {
+        "label": "🌿 Esmeralda",
+        "value": "1576627274176925847",
+        "description": "Verde esmeralda fresco",
+        "emoji": "🌿"
+      },
+      {
+        "label": "🔥 Carmesí",
+        "value": "1576627276005646457",
+        "description": "Rojo intenso y ardiente",
+        "emoji": "🔥"
+      },
+      {
+        "label": "🌅 Sunset Orange",
+        "value": "1576627278283145266",
+        "description": "Naranja cálido atardecer",
+        "emoji": "🌅"
+      },
+      {
+        "label": "⭐ Oro Solar",
+        "value": "1576627279449165884",
+        "description": "Dorado brillante radiante",
+        "emoji": "⭐"
+      },
+      {
+        "label": "❄️ Glaciar",
+        "value": "1576627280728559828",
+        "description": "Azul hielo frío",
+        "emoji": "❄️"
+      },
+      {
+        "label": "🖤 Obsidiana",
+        "value": "1576627282116739207",
+        "description": "Gris oscuro sigiloso",
+        "emoji": "🖤"
+      },
+      {
+        "label": "🌌 Lavanda Neón",
+        "value": "1576627283303862404",
+        "description": "Lila suave cósmico",
+        "emoji": "🌌"
+      },
+      {
+        "label": "❌ Quitar Color",
+        "value": "remove_color",
+        "description": "Volver al color normal por defecto",
+        "emoji": "❌"
+      }
+    ]
+  },
+  "gaming": {
+    "title": "🎮 Videojuegos",
+    "description": "Selecciona los juegos a los que juegas para encontrar compañeros",
+    "custom_id": "autoroles:games",
+    "options": [
+      {
+        "label": "Valorant",
+        "value": "1565494696069828680",
+        "emoji": "🎯"
+      },
+      {
+        "label": "League of Legends",
+        "value": "1565494698737406073",
+        "emoji": "⚔️"
+      },
+      {
+        "label": "Minecraft",
+        "value": "1565494702428389418",
+        "emoji": "⛏️"
+      },
+      {
+        "label": "Counter-Strike 2",
+        "value": "1565494705565999177",
+        "emoji": "🔫"
+      },
+      {
+        "label": "Rocket League",
+        "value": "1565494708522983535",
+        "emoji": "🚀"
+      },
+      {
+        "label": "Party Games (Fall Guys, Among Us, etc.)",
+        "value": "1569863697256550431",
+        "emoji": "🎲"
+      },
+      {
+        "label": "Cine & Series",
+        "value": "1569863700272123917",
+        "emoji": "🎬"
+      }
+    ]
+  },
+  "platforms": {
+    "title": "💻 Plataformas de Juego",
+    "description": "Selecciona las plataformas donde juegas habitualmente",
+    "custom_id": "autoroles:platforms",
+    "options": [
+      {
+        "label": "PC / Steam / Epic",
+        "value": "1572582408081907793",
+        "emoji": "🖥️"
+      },
+      {
+        "label": "PlayStation 4 / 5",
+        "value": "1572582496644628601",
+        "emoji": "🎮"
+      },
+      {
+        "label": "Xbox One / Series X|S",
+        "value": "1572582656686952579",
+        "emoji": "🟢"
+      },
+      {
+        "label": "Nintendo Switch",
+        "value": "1572582781756776488",
+        "emoji": "🔴"
+      },
+      {
+        "label": "Móvil / Tablet (iOS/Android)",
+        "value": "1572582818188492850",
+        "emoji": "📱"
+      }
+    ]
+  },
+  "notifications": {
+    "title": "🔔 Notificaciones & Pings",
+    "description": "Elige de qué novedades y avisos quieres recibir aviso",
+    "custom_id": "autoroles:pings",
+    "options": [
+      {
+        "label": "Avisos de Partidas y Búsqueda de Gente",
+        "value": "1565494714151469206",
+        "emoji": "🔔"
+      },
+      {
+        "label": "Noches de Cine & Transmisiones",
+        "value": "1569863703698866257",
+        "emoji": "🍿"
+      },
+      {
+        "label": "Torneos y Eventos Especiales",
+        "value": "1569863706605658192",
+        "emoji": "🎲"
+      },
+      {
+        "label": "Anuncios y Noticias Importantes",
+        "value": "1565494716991148123",
+        "emoji": "📢"
+      },
+      {
+        "label": "Recordatorio de Bump / Apoyo",
+        "value": "1574142259274850394",
+        "emoji": "⭐"
+      }
+    ]
+  },
+  "regions": {
+    "title": "🌍 Región / Comunidad",
+    "description": "Tu zona geográfica o comunidad",
+    "custom_id": "autoroles:regions",
+    "options": [
+      {
+        "label": "Valencia",
+        "value": "1574142258075275446",
+        "emoji": "🍊"
+      },
+      {
+        "label": "Alicante",
+        "value": "1572582903601430558",
+        "emoji": "🏖️"
+      },
+      {
+        "label": "Elche",
+        "value": "1572582980147220550",
+        "emoji": "🌴"
+      },
+      {
+        "label": "Castellón",
+        "value": "1572729455825133708",
+        "emoji": "⛪"
+      },
+      {
+        "label": "Murcia",
+        "value": "1572582932072243220",
+        "emoji": "🌞"
+      },
+      {
+        "label": "Vega Baja / Torrevieja",
+        "value": "1572583022312824832",
+        "emoji": "🌊"
+      },
+      {
+        "label": "Comunitat Valenciana (General)",
+        "value": "1569863721885638816",
+        "emoji": "🍊"
+      },
+      {
+        "label": "Otras Zonas / Resto del Mundo",
+        "value": "1569863725392068760",
+        "emoji": "🌍"
+      }
+    ]
+  }
+}

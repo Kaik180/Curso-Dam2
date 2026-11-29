@@ -20,14 +20,14 @@ from utils import error_embed
 if sys.platform == "win32":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-EXTENSIONS = ["cogs.economy", "cogs.profile", "cogs.shop", "cogs.boxes", "cogs.games", "cogs.fun", "cogs.pets", "cogs.growth", "cogs.admin"]
+EXTENSIONS = ["cogs.economy", "cogs.profile", "cogs.shop", "cogs.boxes", "cogs.games", "cogs.fun", "cogs.pets", "cogs.growth", "cogs.admin", "cogs.autoroles"]
 PID_FILE = os.path.join(config.BASE_DIR, "data", "bot.pid")
 
 log = logging.getLogger("trobia")
 
 
 STATUS_CYCLE = itertools.cycle([
-    ("playing", "🍊 /ayuda · /guia · trobia"),
+    ("playing", "✦ /ayuda · /guia · NEXUS"),
     ("playing", "🐾 Cazando 48 Trobimons con /cazar"),
     ("playing", "🛡️ Equipos 3v3 en /equipo ver"),
     ("playing", "🏯 Torre de Campeones en /mascota torre"),
@@ -35,7 +35,7 @@ STATUS_CYCLE = itertools.cycle([
     ("playing", "🎰 /blackjack · /tragaperras"),
     ("playing", "🎁 Abriendo cajas con /abrir"),
     ("competing", "⚔️ Duelos en /duelo y /mascota combatir"),
-    ("watching", "📖 El /trobidex de trobia"),
+    ("watching", "📖 El /trobidex de NEXUS"),
 ])
 
 
