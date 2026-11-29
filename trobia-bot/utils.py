@@ -21,6 +21,12 @@ def progress_bar(current: int, total: int, length: int = 12) -> str:
     return "▰" * filled + "▱" * (length - filled)
 
 
+def progress_line(current: int, total: int, length: int = 8) -> str:
+    """Barra de progreso de texto con porcentaje, p. ej. `▰▰▰▰▰▱▱▱ 65%`."""
+    pct = max(0, min(100, int(round(100 * current / total)))) if total else 0
+    return f"{progress_bar(current, total, length)} {pct}%"
+
+
 def error_embed(text: str) -> discord.Embed:
     return discord.Embed(description=f"### ❌ Ups…\n{text}", color=config.COLOR_ERROR)
 

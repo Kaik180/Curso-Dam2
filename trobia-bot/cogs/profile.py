@@ -1,4 +1,5 @@
 """Perfil, personalización y logros."""
+import asyncio
 from typing import Optional
 
 import discord
@@ -10,9 +11,10 @@ from cards import render_profile_card
 from data.achievements import ACHIEVEMENTS
 from data.creatures import CREATURES
 from data.items import ITEMS, RARITIES
-from utils import boost_active, check_achievements, error_embed, fmt, ok_embed, progress_bar, user_color
+from utils import boost_active, check_achievements, error_embed, ok_embed, progress_line, user_color
 
 NONE_VALUE = "__ninguno__"
+ORB_IDS = ("orbe_basico", "orbe_super", "orbe_ultra", "orbe_maestro")
 
 
 class Profile(commands.Cog):
@@ -26,56 +28,29 @@ class Profile(commands.Cog):
     async def perfil(self, interaction: discord.Interaction, usuario: Optional[discord.Member] = None):
         target = usuario or interaction.user
         db = self.db
+        await interaction.response.defer()  # descargar el avatar + renderizar puede tardar >1s
+
         user = db.get_user(target.id)
         stats = db.get_stats(target.id)
         n_ach = len(db.get_achievements(target.id))
+        inv = db.get_inventory(target.id)
+        orbs = sum(inv.get(o, 0) for o in ORB_IDS)
 
         badge = ITEMS[user["badge"]]["value"] + " " if user["badge"] in ITEMS else ""
         title = ITEMS[user["title"]]["value"] if user["title"] in ITEMS else "Sin título"
-        bio = user["bio"] or "*Sin biografía. Usa `/personalizar bio` para añadir una.*"
+        bio = user["bio"] or "Sin biografía. Usa `/personalizar bio` para añadir una."
         need = db.xp_needed(user["level"])
+        col_int = user_color(db, target.id)
 
-        embed = discord.Embed(
-            title=f"{badge}{target.display_name}",
-            description=f"🏷️ *{title}*\n\n{bio}",
-            color=user_color(db, target.id),
-        )
-        embed.set_thumbnail(url=target.display_avatar.url)
-        embed.add_field(
-            name=f"⭐ Nivel {user['level']}",
-            value=f"{progress_bar(user['xp'], need)}\n`{user['xp']} / {need} XP`",
-            inline=False,
-        )
-        embed.add_field(name="💰 Monedas", value=f"{fmt(user['coins'])}\nPuesto #{db.coin_rank(target.id)}", inline=True)
-        embed.add_field(name="🏅 Logros", value=f"**{n_ach} / {len(ACHIEVEMENTS)}**", inline=True)
-        embed.add_field(name="🔥 Racha diaria", value=f"**{stats.get('daily_streak', 0)}** días", inline=True)
-        embed.add_field(
-            name="🎲 Minijuegos",
-            value=f"**{stats.get('games_won', 0)}** ganadas de {stats.get('games_played', 0)}",
-            inline=True,
-        )
-        embed.add_field(name="📦 Cajas abiertas", value=f"**{stats.get('boxes_opened', 0)}**", inline=True)
-        embed.add_field(name="💬 Mensajes", value=f"**{stats.get('messages', 0)}**", inline=True)
+        try:
+            avatar_bytes = await target.display_avatar.replace(size=256, format="png", static_format="png").read()
+        except Exception:
+            avatar_bytes = None
 
         pet = db.get_active_pet(target.id)
-        if pet and pet["species_id"] in CREATURES:
-            sp = CREATURES[pet["species_id"]]
-            pet_val = f"{sp['emoji']} **{pet.get('nickname') or sp['name']}** (Nv. {pet['level']})"
-        else:
-            pet_val = "*Ninguno (`/cazar`)*"
-        embed.add_field(name="🐾 Compañero", value=pet_val, inline=True)
-        embed.add_field(name="📖 Trobidex", value=f"**{stats.get('trobidex', 0)} / {len(CREATURES)}**", inline=True)
-
-        boosts = []
-        if boost_active(db, target.id, "xp"):
-            boosts.append("⚗️ XP x2")
-        if boost_active(db, target.id, "coins"):
-            boosts.append("🧿 Monedas x2")
-        if boosts:
-            embed.add_field(name="✨ Potenciadores activos", value=" · ".join(boosts), inline=False)
-
-        col_int = user_color(db, target.id)
-        card_file, card_url = render_profile_card(
+        has_pet = bool(pet and pet["species_id"] in CREATURES)
+        card_file, card_url = await asyncio.to_thread(
+            render_profile_card,
             display_name=target.display_name,
             title_str=title,
             bio_str=user["bio"] or "",
@@ -91,11 +66,42 @@ class Profile(commands.Cog):
             total_dex=len(CREATURES),
             tower_floor=stats.get("tower_floor", 0),
             color_int=col_int,
-            active_pet=pet if (pet and pet["species_id"] in CREATURES) else None,
+            active_pet=pet if has_pet else None,
+            avatar_bytes=avatar_bytes,
+            orbs=orbs,
         )
+
+        embed = discord.Embed(
+            description=f"### {badge}{target.display_name}\n-# 🏷️ {title} · Nivel {user['level']}\n> {bio}",
+            color=col_int,
+        )
+        # Fila 1: actividad
+        embed.add_field(
+            name="🎲 Minijuegos",
+            value=f"**{stats.get('games_won', 0)}** ganadas\n-# de {stats.get('games_played', 0)} jugadas",
+            inline=True,
+        )
+        embed.add_field(name="📦 Cajas abiertas", value=f"**{stats.get('boxes_opened', 0)}**", inline=True)
+        embed.add_field(name="💬 Mensajes", value=f"**{stats.get('messages', 0)}**", inline=True)
+        # Fila 2: colección
+        if has_pet:
+            sp = CREATURES[pet["species_id"]]
+            pet_val = f"{sp['emoji']} **{pet.get('nickname') or sp['name']}**\n-# Nivel {pet['level']}"
+        else:
+            pet_val = "*Ninguno*\n-# Usa `/cazar`"
+        embed.add_field(name="🐾 Compañero", value=pet_val, inline=True)
+        dex = stats.get("trobidex", 0)
+        embed.add_field(name="📖 Trobidex", value=f"{progress_line(dex, len(CREATURES))}\n-# {dex} de {len(CREATURES)}", inline=True)
+        boosts = []
+        if boost_active(db, target.id, "xp"):
+            boosts.append("⚗️ XP x2")
+        if boost_active(db, target.id, "coins"):
+            boosts.append("🧿 Monedas x2")
+        embed.add_field(name="✨ Potenciadores", value="\n".join(boosts) if boosts else "-# Ninguno activo", inline=True)
+
         embed.set_image(url=card_url)
-        embed.set_footer(text="trobia · /personalizar para cambiar tu estilo")
-        await interaction.response.send_message(embed=embed, file=card_file)
+        embed.set_footer(text="NEXUS · /personalizar para cambiar tu estilo")
+        await interaction.followup.send(embed=embed, file=card_file)
 
     # ---------------------------------------------------------------- logros
     @app_commands.command(name="logros", description="Mira los logros desbloqueados y pendientes")
@@ -112,12 +118,12 @@ class Profile(commands.Cog):
                 cur = min(stats.get(a["stat"], 0), a["goal"])
                 pending.append(f"🔒 **{a['name']}** — {a['desc']} `{cur}/{a['goal']}` · +{a['reward']} {config.CURRENCY}")
 
-        desc = ""
+        desc = f"`{progress_line(len(unlocked), len(ACHIEVEMENTS), 12)}`  ·  **{len(unlocked)}** de {len(ACHIEVEMENTS)}\n\n"
         if done:
-            desc += "### ✅ Desbloqueados\n" + "\n".join(done) + "\n"
+            desc += "### ✅ Desbloqueados\n" + "\n".join(done) + "\n\n"
         desc += "### 🔒 Pendientes\n" + ("\n".join(pending) if pending else "¡Los tienes todos! 👑")
         embed = discord.Embed(
-            title=f"🏅 Logros de {target.display_name} ({len(unlocked)}/{len(ACHIEVEMENTS)})",
+            title=f"🏅 Logros de {target.display_name}",
             description=desc[:4096],
             color=user_color(self.db, target.id),
         )

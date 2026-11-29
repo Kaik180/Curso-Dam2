@@ -39,7 +39,7 @@ from data.creatures import (
     stars_badge,
 )
 from data.items import ITEMS, RARITIES, item_label
-from utils import check_achievements, error_embed, fmt, ok_embed, progress_bar, safe_send, user_color
+from utils import check_achievements, error_embed, fmt, ok_embed, progress_bar, progress_line, safe_send, user_color
 
 HUNT_COOLDOWN = 45
 TRAIN_COOLDOWN = 45
@@ -204,7 +204,7 @@ class DuplicateActionView(discord.ui.View):
             return False
         return self.cog.db.claim_interaction(interaction.id)
 
-    @discord.ui.button(label="Fusionar con mi principal (+1★ y +XP)", emoji="⭐", style=discord.ButtonStyle.success)
+    @discord.ui.button(label="Fusionar (+1★ y XP)", emoji="⭐", style=discord.ButtonStyle.success)
     async def fuse_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
         if self.used:
             return
@@ -235,7 +235,7 @@ class DuplicateActionView(discord.ui.View):
         )
         await interaction.response.edit_message(embed=embed, view=self)
 
-    @discord.ui.button(label="Liberar repetido (+Monedas y Comida)", emoji="🕊️", style=discord.ButtonStyle.secondary)
+    @discord.ui.button(label="Liberar por recompensa", emoji="🕊️", style=discord.ButtonStyle.secondary)
     async def release_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
         if self.used:
             return
@@ -290,8 +290,8 @@ class HuntView(discord.ui.View):
         for orb_id, style in [
             ("orbe_basico", discord.ButtonStyle.secondary),
             ("orbe_super", discord.ButtonStyle.primary),
-            ("orbe_ultra", discord.ButtonStyle.success),
-            ("orbe_maestro", discord.ButtonStyle.danger),
+            ("orbe_ultra", discord.ButtonStyle.primary),
+            ("orbe_maestro", discord.ButtonStyle.success),
         ]:
             qty = inv.get(orb_id, 0)
             it = ITEMS[orb_id]
@@ -307,7 +307,7 @@ class HuntView(discord.ui.View):
             self.add_item(btn)
 
         quick_btn = discord.ui.Button(
-            label=f"Comprar + Lanzar Orbe Básico (150 {config.CURRENCY})",
+            label=f"Comprar y lanzar · {150} {config.CURRENCY}",
             emoji="🛒",
             style=discord.ButtonStyle.secondary,
             disabled=self.done,
@@ -319,7 +319,7 @@ class HuntView(discord.ui.View):
         flee_btn = discord.ui.Button(
             label="Huir",
             emoji="🏃",
-            style=discord.ButtonStyle.secondary,
+            style=discord.ButtonStyle.danger,
             disabled=self.done,
             row=1,
         )
@@ -538,11 +538,11 @@ class TeamSide:
             if not u.alive:
                 parts.append(f"💀 ~~{u.species['name']}~~")
             elif idx == self.active_idx:
-                parts.append(f"⚔️ **{u.species['emoji']} {u.short_name}**")
+                parts.append(f"▸ **{u.short_name}**")
             else:
                 pct = int(round(u.hp * 100 / max(1, u.max_hp)))
-                parts.append(f"🟢 {u.species['emoji']} {u.short_name} (`{pct}%`)")
-        return " ｜ ".join(parts)
+                parts.append(f"{u.short_name} `{pct}%`")
+        return "-# " + " · ".join(parts)
 
 
 class TacticalBattleView(discord.ui.View):
@@ -585,19 +585,18 @@ class TacticalBattleView(discord.ui.View):
         if side.is_ai:
             return
         cur = side.active
-        # Jerarquía de botones: básica (azul) → utilidad (gris) → definitiva (verde) → secreta (azul)
+        # Semántica: habilidades = primary · definitiva = success · relevo = secondary · rendirse = danger
         styles = [
             discord.ButtonStyle.primary,
-            discord.ButtonStyle.secondary,
-            discord.ButtonStyle.secondary,
+            discord.ButtonStyle.primary,
+            discord.ButtonStyle.primary,
             discord.ButtonStyle.success,
             discord.ButtonStyle.primary,
         ]
         rows = [0, 0, 0, 1, 1]
         for idx, sk in enumerate(cur.skills):
             cd = cur.cds[idx]
-            tag = "⭐ " if idx == 3 else ("📜 " if idx == 4 else "")
-            label = f"{tag}{sk['name']}" + (f"  ⏳{cd}t" if cd > 0 else "")
+            label = f"{sk['name']}" + (f" · {cd}t" if cd > 0 else "")
             btn = discord.ui.Button(
                 label=label[:80],
                 emoji=sk["emoji"],
@@ -627,7 +626,12 @@ class TacticalBattleView(discord.ui.View):
         self.add_item(forfeit)
 
     def files(self) -> list[discord.File]:
-        f, _ = render_battle_banner(self.sides[0], self.sides[1])
+        mode_label = {
+            "tower": f"Torre de Campeones · Piso {self.tower_floor}",
+            "pvp": "Duelo PvP",
+            "train": "Entrenamiento",
+        }.get(self.mode, "Combate")
+        f, _ = render_battle_banner(self.sides[0], self.sides[1], mode_label=mode_label, turn=None if self.over else self.turn)
         return [f]
 
     def payload(self, title: Optional[str] = None, color: int = config.COLOR_MAIN) -> dict:
@@ -641,39 +645,46 @@ class TacticalBattleView(discord.ui.View):
         t_title = title or f"{mode_tag} · Turno de {cur_side.owner_name}"
         e = discord.Embed(title=t_title, color=color)
 
-        # Registro de combate (jerarquía moderna con última acción en bloque destacado)
+        # Registro de combate: última acción destacada + historial en texto pequeño
         recent = self.log[-6:]
         if recent:
             head = recent[-1]
-            history = "\n".join(f"-# ▫️ {l}" for l in recent[:-1])
-            e.description = (f"### 💥 Última Acción:\n> **{head}**\n\n" + (f"-# 📜 Historial reciente:\n{history}\n" if history else ""))[:1500]
+            history = "\n".join(f"-# · {l}" for l in recent[:-1])
+            e.description = (f"### 💥 Última acción\n> {head}\n" + (f"\n{history}\n" if history else ""))[:1500]
 
         # Matchups elementales
         adv_map = {
-            (True, False): "⚡ ¡Súper Efectivo! (+25% Daño)",
-            (False, True): "🛡️ Desventaja elemental (-25%)",
-            (False, False): "⚔️ Daño Estándar (100%)",
-            (True, True): "⚡ Choque Elemental Directo",
+            (True, False): "▲ Súper efectivo · +25% daño",
+            (False, True): "▼ Desventaja elemental · −25%",
+            (False, False): "● Daño estándar",
+            (True, True): "◆ Choque elemental directo",
         }
         adv_s1 = (s2.active.species["element"] in s1.active.element.get("beats", []), s1.active.species["element"] in s2.active.element.get("beats", []))
         adv_s2 = (s1.active.species["element"] in s2.active.element.get("beats", []), s2.active.species["element"] in s1.active.element.get("beats", []))
 
-        for s, adv_state in [(s1, adv_s1), (s2, adv_s2)]:
-            u = s.active
+        for s_, adv_state in [(s1, adv_s1), (s2, adv_s2)]:
+            u = s_.active
             el = ELEMENTS[u.species["element"]]
-            adv_txt = adv_map.get(adv_state, "")
+            status = u.status_icons()
             e.add_field(
-                name=f"{el['emoji']} {u.short_name} — {s.owner_name}",
-                value=f"{progress_bar(u.hp, u.max_hp, 10)} **{u.hp}/{u.max_hp} HP**\n`{adv_txt}`\n{u.status_icons()}\n{s.roster_summary()}",
+                name=f"{el['emoji']} {u.short_name}",
+                value=(
+                    f"-# {s_.owner_name}\n"
+                    f"`{progress_line(u.hp, u.max_hp, 8)}`\n"
+                    f"**{u.hp}** / {u.max_hp} HP\n"
+                    f"-# {adv_map.get(adv_state, '')}\n"
+                    f"{status}\n"
+                    f"{s_.roster_summary()}"
+                )[:1024],
                 inline=True,
             )
         if not self.over and not cur_side.is_ai:
             sk_help = "\n".join(
-                f"{sk['emoji']} **{sk['name']}** · `{sk.get('role', '⚔️')}`\n-# {sk['desc']}" for sk in cur.skills
+                f"{sk['emoji']} **{sk['name']}** · {sk.get('role', '⚔️')}\n-# {sk['desc']}" for sk in cur.skills
             )
-            e.add_field(name="✨ Arsenal de Habilidades Disponibles", value=sk_help[:1024], inline=False)
+            e.add_field(name="Arsenal disponible", value=sk_help[:1024], inline=False)
         e.set_image(url="attachment://battle_vs.jpg")
-        e.set_footer(text="Usa los botones de abajo para atacar · 🔄 Relevo otorga escudo protector (-25% daño)")
+        e.set_footer(text="Elige una habilidad · el relevo otorga un escudo protector (−25% daño)")
         return e
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
@@ -1185,7 +1196,7 @@ class PetChallengeView(discord.ui.View):
             return False
         return self.cog.db.claim_interaction(interaction.id)
 
-    @discord.ui.button(label="¡Aceptar batalla de equipos!", emoji="⚔️", style=discord.ButtonStyle.success)
+    @discord.ui.button(label="Aceptar duelo", emoji="⚔️", style=discord.ButtonStyle.success)
     async def accept(self, interaction: discord.Interaction, button: discord.ui.Button):
         db = self.cog.db
         self.done = True
@@ -1262,18 +1273,19 @@ class Pets(commands.Cog):
 
         file, url = render_encounter_banner(sp, wild_level, hp, atk, sp["catch_rate"])
         embed = discord.Embed(
-            title=f"🌿 ¡{sp['name']} Salvaje Detectado! (Nv. {wild_level})",
+            title=f"🌿 ¡{sp['name']} salvaje!",
             description=(
-                f"### {el['emoji']} **{sp['name']}** — {rar['name']}\n"
-                f"> *{sp['desc']}*\n\n"
-                f"📊 **Estadísticas:** ❤️ `{hp} HP` · ⚔️ `{atk} ATQ` · 🎯 Prob. Base: `{int(sp['catch_rate'] * 100)}%`\n"
-                f"🐾 **Pasiva:** `{sp.get('passive', {}).get('name', 'Ninguna')}`\n\n"
-                f"-# Tienes **2 lanzamientos**. Elige un Orbe abajo para intentar capturarlo:"
+                f"### {el['emoji']} {sp['name']} · {rar['name']} · Nv. {wild_level}\n"
+                f"> *{sp['desc']}*\n"
+                f"-# 🐾 Pasiva: {sp.get('passive', {}).get('name', 'Ninguna')}"
             ),
             color=rar["color"],
         )
+        embed.add_field(name="❤️ Salud", value=f"**{hp}** HP", inline=True)
+        embed.add_field(name="⚔️ Fuerza", value=f"**{atk}** ATQ", inline=True)
+        embed.add_field(name="🎯 Captura base", value=f"**{int(sp['catch_rate'] * 100)}%**", inline=True)
         embed.set_image(url=url)
-        embed.set_footer(text=f"Rastreo de {interaction.user.display_name} · Consigue más orbes en /tienda")
+        embed.set_footer(text=f"Tienes 2 lanzamientos · Rastreo de {interaction.user.display_name} · Más orbes en /tienda")
 
         view = HuntView(self, interaction.user, sp["id"], wild_level)
         await interaction.response.send_message(embed=embed, file=file, view=view)
@@ -1325,20 +1337,20 @@ class Pets(commands.Cog):
         view = None
         if main_pet:
             dup_txt = (
-                f"\n\n✨ **¡Ya tienes un {CREATURES[main_pet['species_id']]['name']} (`#{main_pet['pet_uid']}`)!** "
-                "Usa los botones de abajo si quieres **Fusionarlo (+1★ y +XP)** o **Liberarlo por monedas y comida**:"
+                f"\n\n### ✨ ¡Ya tienes un {CREATURES[main_pet['species_id']]['name']}!\n"
+                f"-# `#{main_pet['pet_uid']}` · Fusiónalo (+1★ y XP) o libéralo por monedas y comida"
             )
             view = DuplicateActionView(self, interaction.user, pet["pet_uid"], main_pet["pet_uid"])
 
         card_file, card_url = render_pet_card(pet)
-        new_txt = "\n📖 **¡Nueva especie descubierta en el `/trobidex`!**" if is_new else ""
+        new_txt = "\n-# 📖 ¡Nueva especie descubierta en el /trobidex!" if is_new else ""
         embed = discord.Embed(
             title=f"🐣 ¡El {ITEMS[egg_id]['name']} ha eclosionado!",
             description=(
-                f"### ¡Ha nacido un {sp['emoji']} {sp['name']} de Nivel {start_lvl}!\n"
-                f"**Rareza:** {rar['emoji']} {rar['name']} · **Elemento:** {el['emoji']} {el['name']}\n"
-                f"🆔 ID de mascota: **`#{pet['pet_uid']}`**{new_txt}\n\n"
-                f"> *{sp['desc']}*{dup_txt}"
+                f"### {sp['emoji']} {sp['name']} · Nv. {start_lvl}\n"
+                f"{rar['emoji']} {rar['name']} · {el['emoji']} {el['name']} · `#{pet['pet_uid']}`\n"
+                f"> *{sp['desc']}*"
+                f"{new_txt}{dup_txt}"
             ),
             color=rar["color"],
         )
@@ -1539,6 +1551,7 @@ class Pets(commands.Cog):
         )
         embed.set_image(url=card_url)
         embed.add_field(name="🎒 Objeto", value=gear_txt, inline=True)
+        embed.add_field(name="⭐ Ascensión", value=star_txt, inline=True)
         embed.add_field(name="💰 Bonus /trabajar", value=f"**+{bonus}%**", inline=True)
         embed.add_field(name="🧬 Evolución", value=evo_txt, inline=False)
         embed.set_footer(text=f"Compañero de {target.display_name} · /equipo ver", icon_url=target.display_avatar.url)
@@ -1964,8 +1977,8 @@ class Pets(commands.Cog):
             lines.append(f"`#{p['pet_uid']}` {rar['emoji']} {sp['emoji']} **{sp['name']}**{nick}{stars} — **Nv. {p['level']}**{held}{scroll}{slot_tag}")
 
         embed = discord.Embed(
-            title=f"🐾 Trobimons de {target.display_name} ({len(pets)})",
-            description="\n".join(lines),
+            title=f"🐾 Trobimons de {target.display_name}",
+            description=f"### Colección · {len(pets)} criaturas\n" + "\n".join(lines),
             color=user_color(self.db, target.id),
         )
         embed.set_footer(text="Usa /equipo ver para gestionar tu equipo de 3 o /mascota repetidos para fusionar duplicados")
@@ -2272,8 +2285,11 @@ class Pets(commands.Cog):
             return
 
         embed = discord.Embed(
-            title=f"📖 Trobidex de {interaction.user.display_name} ({len(discovered)}/{len(CREATURES)})",
-            description="Colecciona las **48 especies** repartidas en los **8 Elementos** (6 por elemento):",
+            title=f"📖 Trobidex de {interaction.user.display_name}",
+            description=(
+                f"### `{progress_line(len(discovered), len(CREATURES), 12)}`\n"
+                f"-# {len(discovered)} de {len(CREATURES)} especies · 8 elementos × 6 criaturas"
+            ),
             color=config.COLOR_MAIN,
         )
         by_elem: dict[str, list[dict]] = {}
@@ -2294,7 +2310,13 @@ class Pets(commands.Cog):
                 value="\n".join(el_lines)[:1024],
                 inline=True,
             )
-        embed.set_footer(text="Usa /trobidex especie:<nombre> para ver pasiva, 4 habilidades e ilustración HD")
+        rar_counts = []
+        for rk, rinfo in RARITIES.items():
+            tot = sum(1 for c in CREATURES.values() if c["rarity"] == rk)
+            got = sum(1 for c in CREATURES.values() if c["rarity"] == rk and c["id"] in discovered)
+            rar_counts.append(f"{rinfo['emoji']} {rinfo['name']} `{got}/{tot}`")
+        embed.add_field(name="📊 Por rareza", value="\n".join(rar_counts), inline=True)
+        embed.set_footer(text="Usa /trobidex especie:<nombre> para ver pasiva, habilidades e ilustración HD")
         await interaction.response.send_message(embed=embed)
 
     @trobidex.autocomplete("especie")

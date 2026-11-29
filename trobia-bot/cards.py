@@ -1,9 +1,26 @@
-"""Motor gráfico (Pillow) para renderizar tarjetas coleccionables, banners de equipo 3v3, arenas VS y perfiles."""
+"""Motor gráfico (Pillow) del bot: tarjetas TCG holográficas, arena VS, equipo 3v3, perfil Gamer ID y bienvenida.
+
+Diseño
+------
+* Tema oscuro (#12131a) con resplandores suaves (GaussianBlur) y acentos por elemento / rareza.
+* Todas las formas (rectángulos redondeados, círculos, polígonos, iconos) se dibujan con supersampling
+  local x4, de modo que los bordes salen suaves sin coste de renderizar toda la imagen a gran tamaño.
+* Tipografía: Inter empaquetada en ``assets/fonts`` → Segoe UI/Arial → DejaVu/Liberation/Noto → fuente por
+  defecto de Pillow. Nunca lanza excepción por una fuente ausente.
+* Los textos se sanean (``_clean``) para no pintar cuadrados con emojis o alfabetos sin glifo; los símbolos
+  (corazón, espada, rayo…) se dibujan como iconos vectoriales.
+"""
+import colorsys
 import io
+import math
 import os
+import re
+import unicodedata
+from functools import lru_cache
 from typing import Optional
+
 import discord
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 from data.creatures import (
     CREATURES,
@@ -11,6 +28,7 @@ from data.creatures import (
     MAX_STARS,
     PET_GEAR,
     SCROLL_SKILLS,
+    STAR_STAT_BONUS,
     image_path,
     pet_power,
     pet_skills,
@@ -30,97 +48,573 @@ ELEMENT_COLORS = {
     "viento": (85, 235, 185),
 }
 
+# ----------------------------------------------------------------- paleta base
+BG = (18, 19, 26)            # #12131a
+PANEL = (27, 29, 40)
+PANEL_HI = (34, 37, 51)
+TEXT = (242, 244, 250)
+MUTED = (148, 155, 178)
+DIM = (96, 102, 126)
+GOLD = (255, 205, 80)
+INK = (13, 15, 21)           # texto oscuro sobre fondos de color
+GREEN = (62, 240, 140)
+RED = (255, 80, 92)
+CYAN = (90, 215, 255)
 
-def _font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
-    candidates = (
-        ["C:/Windows/Fonts/segoeuib.ttf", "C:/Windows/Fonts/arialbd.ttf"]
-        if bold
-        else ["C:/Windows/Fonts/seguisb.ttf", "C:/Windows/Fonts/segoeui.ttf", "C:/Windows/Fonts/arial.ttf"]
-    )
+SS = 4  # factor de supersampling local
+
+
+# =====================================================================
+# TIPOGRAFÍA (con fallbacks seguros)
+# =====================================================================
+FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "fonts")
+_BUNDLED = {
+    "regular": "Inter-Regular.otf",
+    "medium": "Inter-Medium.otf",
+    "semibold": "Inter-SemiBold.otf",
+    "bold": "Inter-Bold.otf",
+    "black": "Inter-ExtraBold.otf",
+}
+_SYSTEM_REGULAR = [
+    "C:/Windows/Fonts/segoeui.ttf", "C:/Windows/Fonts/arial.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+    "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+    "/System/Library/Fonts/Supplemental/Arial.ttf",
+    "DejaVuSans.ttf", "Arial.ttf",
+]
+_SYSTEM_BOLD = [
+    "C:/Windows/Fonts/segoeuib.ttf", "C:/Windows/Fonts/arialbd.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
+    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+    "DejaVuSans-Bold.ttf", "Arial Bold.ttf",
+]
+
+
+@lru_cache(maxsize=256)
+def _font(size: int, bold: bool = False, weight: Optional[str] = None) -> ImageFont.ImageFont:
+    """Carga una fuente con cadena de fallbacks. ``weight``: regular|medium|semibold|bold|black."""
+    w = weight or ("bold" if bold else "regular")
+    heavy = w in ("semibold", "bold", "black")
+    candidates = [os.path.join(FONT_DIR, _BUNDLED.get(w, _BUNDLED["regular"]))]
+    candidates += _SYSTEM_BOLD if heavy else _SYSTEM_REGULAR
+    candidates += _SYSTEM_REGULAR if heavy else []
     for path in candidates:
-        if os.path.isfile(path):
-            try:
-                return ImageFont.truetype(path, size)
-            except Exception:
-                pass
-    return ImageFont.load_default()
+        try:
+            return ImageFont.truetype(path, size)
+        except Exception:
+            continue
+    try:
+        return ImageFont.load_default(size=size)  # Pillow >= 10.1
+    except Exception:
+        return ImageFont.load_default()
+
+
+def _tw(text: str, font) -> int:
+    try:
+        return int(font.getlength(text))
+    except Exception:
+        return len(text) * max(6, getattr(font, "size", 10) // 2)
+
+
+def _lh(font) -> int:
+    try:
+        a, d = font.getmetrics()
+        return a + d
+    except Exception:
+        return getattr(font, "size", 12) + 4
+
+
+def _clean(text, limit: Optional[int] = None) -> str:
+    """Normaliza y elimina caracteres sin glifo (emojis, símbolos raros) para evitar cuadrados."""
+    t = unicodedata.normalize("NFKC", str(text if text is not None else ""))
+    keep_extra = "•·—–…’‘“”→▲▼★"
+    out = []
+    for ch in t:
+        o = ord(ch)
+        if ch in keep_extra or 0x20 <= o < 0x250 or 0x370 <= o <= 0x52F:
+            out.append(ch)
+        elif ch.isspace():
+            out.append(" ")
+    s = re.sub(r"\s+", " ", "".join(out)).strip()
+    if limit and len(s) > limit:
+        s = s[: limit - 1].rstrip() + "…"
+    return s
+
+
+def _fit(text: str, font, max_w: int) -> str:
+    """Recorta con '…' para que quepa en max_w píxeles."""
+    text = _clean(text)
+    if _tw(text, font) <= max_w:
+        return text
+    while text and _tw(text + "…", font) > max_w:
+        text = text[:-1]
+    return text.rstrip() + "…"
+
+
+def _wrap(text: str, font, max_w: int, max_lines: int = 2) -> list[str]:
+    words = _clean(text).split(" ")
+    lines, cur = [], ""
+    for wd in words:
+        trial = f"{cur} {wd}".strip()
+        if _tw(trial, font) <= max_w or not cur:
+            cur = trial
+        else:
+            lines.append(cur)
+            cur = wd
+    if cur:
+        lines.append(cur)
+    if len(lines) > max_lines:
+        lines = lines[:max_lines]
+        lines[-1] = _fit(lines[-1] + " …", font, max_w)
+    return lines
+
+
+def _txt(d, x, y, s, font, fill, align="l", valign="t", shadow=False):
+    """Texto con alineación horizontal (l/c/r) y vertical (t/m) calculada a mano (sin anchors)."""
+    s = _clean(s)
+    if not s:
+        return 0
+    w = _tw(s, font)
+    if align == "c":
+        x -= w // 2
+    elif align == "r":
+        x -= w
+    if valign == "m":
+        y -= _lh(font) // 2
+    if shadow:
+        d.text((x, y + 2), s, font=font, fill=(0, 0, 0, 120))
+    d.text((x, y), s, font=font, fill=fill)
+    return w
 
 
 def _int_to_rgb(c: int) -> tuple[int, int, int]:
     return ((c >> 16) & 255, (c >> 8) & 255, c & 255)
 
 
-def _load_creature_art(species_id: str, size: tuple[int, int]) -> Image.Image:
+def _mix(a, b, t: float):
+    return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
+
+
+def _lighten(c, t=0.35):
+    return _mix(c, (255, 255, 255), t)
+
+
+def _darken(c, t=0.45):
+    return _mix(c, (0, 0, 0), t)
+
+
+# =====================================================================
+# PRIMITIVAS GRÁFICAS (antialias por supersampling local)
+# =====================================================================
+def _mpaint(img: Image.Image, box, draw_fn, paint):
+    """Pinta `paint` (color RGB[A] o Image) a través de una máscara dibujada a x4 y reducida."""
+    x0, y0, x1, y1 = (int(round(v)) for v in box)
+    w, h = x1 - x0, y1 - y0
+    if w <= 0 or h <= 0:
+        return
+    m = Image.new("L", (w * SS, h * SS), 0)
+    draw_fn(ImageDraw.Draw(m), SS, x0, y0)
+    m = m.resize((w, h), Image.Resampling.BOX)
+    if isinstance(paint, Image.Image):
+        p = paint if paint.size == (w, h) else paint.resize((w, h))
+        if p.mode == "RGBA":
+            m = ImageChops.multiply(m, p.getchannel("A"))
+        img.paste(p.convert("RGB"), (x0, y0), m)
+    else:
+        a = paint[3] if len(paint) == 4 else 255
+        if a < 255:
+            m = m.point(lambda v, a=a: v * a // 255)
+        img.paste(tuple(paint[:3]), (x0, y0, x1, y1), m)
+
+
+def _rr(img, box, r, fill=None, outline=None, width=1):
+    x0, y0, x1, y1 = (int(round(v)) for v in box)
+    bw, bh = x1 - x0, y1 - y0
+    if fill is not None:
+        _mpaint(img, (x0, y0, x1, y1),
+                lambda d, s, ox, oy: d.rounded_rectangle((0, 0, bw * s - 1, bh * s - 1), radius=r * s, fill=255), fill)
+    if outline is not None:
+        _mpaint(img, (x0, y0, x1, y1),
+                lambda d, s, ox, oy: d.rounded_rectangle((0, 0, bw * s - 1, bh * s - 1), radius=r * s,
+                                                         outline=255, width=max(1, int(width * s))), outline)
+
+
+def _ell(img, box, fill=None, outline=None, width=1):
+    x0, y0, x1, y1 = (int(round(v)) for v in box)
+    bw, bh = x1 - x0, y1 - y0
+    if fill is not None:
+        _mpaint(img, (x0, y0, x1, y1), lambda d, s, ox, oy: d.ellipse((0, 0, bw * s - 1, bh * s - 1), fill=255), fill)
+    if outline is not None:
+        _mpaint(img, (x0, y0, x1, y1),
+                lambda d, s, ox, oy: d.ellipse((0, 0, bw * s - 1, bh * s - 1), outline=255,
+                                               width=max(1, int(width * s))), outline)
+
+
+def _bbox(pts, pad=2):
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    return (math.floor(min(xs)) - pad, math.floor(min(ys)) - pad, math.ceil(max(xs)) + pad, math.ceil(max(ys)) + pad)
+
+
+def _poly(img, pts, fill=None, outline=None, width=1):
+    bb = _bbox(pts, pad=int(width) + 2)
+
+    def pf(d, s, ox, oy):
+        d.polygon([((x - ox) * s, (y - oy) * s) for x, y in pts], fill=255)
+
+    def of(d, s, ox, oy):
+        sp = [((x - ox) * s, (y - oy) * s) for x, y in pts]
+        d.line(sp + [sp[0]], fill=255, width=max(1, int(width * s)), joint="curve")
+
+    if fill is not None:
+        _mpaint(img, bb, pf, fill)
+    if outline is not None:
+        _mpaint(img, bb, of, outline)
+
+
+def _line(img, p0, p1, color, width=2):
+    bb = _bbox([p0, p1], pad=int(width) + 2)
+    _mpaint(img, bb, lambda d, s, ox, oy: d.line(
+        [((p0[0] - ox) * s, (p0[1] - oy) * s), ((p1[0] - ox) * s, (p1[1] - oy) * s)],
+        fill=255, width=max(1, int(width * s))), color)
+
+
+def _grad(size, c0, c1, direction="v"):
+    """Degradado RGBA. direction: v (arriba→abajo), h (izq→der) o d (diagonal)."""
+    w, h = max(1, int(size[0])), max(1, int(size[1]))
+    base = Image.linear_gradient("L")
+    if direction == "h":
+        mask = base.rotate(90, expand=True).resize((w, h), Image.Resampling.BILINEAR)
+    elif direction == "d":
+        v = base.resize((w, h), Image.Resampling.BILINEAR)
+        hh = base.rotate(90, expand=True).resize((w, h), Image.Resampling.BILINEAR)
+        mask = ImageChops.add(v, hh, scale=2)
+    else:
+        mask = base.resize((w, h), Image.Resampling.BILINEAR)
+    c0 = tuple(c0) + (255,) if len(c0) == 3 else tuple(c0)
+    c1 = tuple(c1) + (255,) if len(c1) == 3 else tuple(c1)
+    return Image.composite(Image.new("RGBA", (w, h), c1), Image.new("RGBA", (w, h), c0), mask)
+
+
+def _alpha_scale(im: Image.Image, k: float) -> Image.Image:
+    im = im.copy()
+    im.putalpha(im.getchannel("A").point(lambda v: int(v * k)))
+    return im
+
+
+def _canvas(W, H, blobs=(), dots=True) -> Image.Image:
+    """Lienzo base #12131a con degradado vertical, resplandores difuminados y trama de puntos."""
+    img = _grad((W, H), (23, 25, 36), BG, "v").convert("RGB").convert("RGBA")
+    if blobs:
+        lay = Image.new("RGBA", (W // 2, H // 2), (0, 0, 0, 0))
+        for (cx, cy, rx, ry, col, a) in blobs:
+            one = Image.new("RGBA", lay.size, (0, 0, 0, 0))
+            ImageDraw.Draw(one).ellipse(((cx - rx) // 2, (cy - ry) // 2, (cx + rx) // 2, (cy + ry) // 2), fill=(*col, a))
+            lay = Image.alpha_composite(lay, one)
+        lay = lay.filter(ImageFilter.GaussianBlur(34)).resize((W, H), Image.Resampling.BILINEAR)
+        img.alpha_composite(lay)
+    if dots:
+        d = ImageDraw.Draw(img, "RGBA")
+        for yy in range(14, H, 22):
+            for xx in range(14 + (yy // 22 % 2) * 11, W, 22):
+                d.rectangle((xx, yy, xx + 1, yy + 1), fill=(255, 255, 255, 11))
+    return img
+
+
+def _halo(img, box, color, blur=18, alpha=140, r=18, grow=0):
+    """Resplandor suave detrás de un rectángulo (glow)."""
+    x0, y0, x1, y1 = (int(v) for v in box)
+    pad = blur * 3
+    w, h = (x1 - x0) + 2 * pad, (y1 - y0) + 2 * pad
+    m = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(m).rounded_rectangle((pad - grow, pad - grow, w - pad + grow, h - pad + grow), radius=r, fill=255)
+    m = m.filter(ImageFilter.GaussianBlur(blur)).point(lambda v: v * alpha // 255)
+    img.paste(tuple(color[:3]), (x0 - pad, y0 - pad, x0 - pad + w, y0 - pad + h), m)
+
+
+@lru_cache(maxsize=8)
+def _rainbow_palette(cycles: float):
+    pal = []
+    for i in range(256):
+        r, g, b = colorsys.hsv_to_rgb((i / 256.0 * cycles) % 1.0, 0.55, 1.0)
+        pal += [int(r * 255), int(g * 255), int(b * 255)]
+    return pal
+
+
+def _holo_layer(size, strength: int, shift: float = 0.0) -> Image.Image:
+    """Lámina holográfica (arcoíris diagonal + destello) con alpha=strength."""
+    w, h = size
+    span = w + h
+    ramp = Image.linear_gradient("L").rotate(90, expand=True).resize((span, h), Image.Resampling.BILINEAR)
+    g = ramp.transform((w, h), Image.Transform.AFFINE, (1, 1, 0, 0, 1, 0), resample=Image.Resampling.BILINEAR)
+    p = Image.frombytes("P", (w, h), g.tobytes())
+    p.putpalette(_rainbow_palette(1.6))
+    rainbow = p.convert("RGBA")
+    rainbow.putalpha(Image.new("L", (w, h), int(strength)))
+    # destello blanco en banda diagonal
+    streak = g.point(lambda v: max(0, 255 - abs(v - int(95 + shift)) * 7))
+    white = Image.new("RGBA", (w, h), (255, 255, 255, 0))
+    white.putalpha(streak.point(lambda v: int(v * strength * 1.6 / 255)))
+    return Image.alpha_composite(rainbow, white)
+
+
+def _holo(img, box, r, strength: int):
+    if strength <= 0:
+        return
+    x0, y0, x1, y1 = (int(v) for v in box)
+    lay = _holo_layer((x1 - x0, y1 - y0), strength)
+    _rr(img, box, r, fill=lay)
+
+
+RARITY_HOLO = {"comun": 7, "raro": 14, "epico": 24, "legendario": 38}
+
+
+# =====================================================================
+# ICONOS VECTORIALES
+# =====================================================================
+def _heart_pts():
+    pts = []
+    for i in range(48):
+        t = i / 48 * 2 * math.pi
+        x = 16 * math.sin(t) ** 3
+        y = -(13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t))
+        pts.append((x / 17.0, y / 17.0 + 0.05))
+    return pts
+
+
+_HEART = _heart_pts()
+
+
+def _rot(pts, deg):
+    a = math.radians(deg)
+    ca, sa = math.cos(a), math.sin(a)
+    return [(x * ca - y * sa, x * sa + y * ca) for x, y in pts]
+
+
+def _star_pts(cx, cy, size):
+    pts = []
+    for k in range(10):
+        ang = -math.pi / 2 + k * math.pi / 5
+        rr = size / 2 if k % 2 == 0 else size / 4.3
+        pts.append((cx + rr * math.cos(ang), cy + rr * math.sin(ang)))
+    return pts
+
+
+def _icon(img, name, cx, cy, s, col):
+    """Dibuja un icono centrado en (cx, cy) dentro de un cuadrado de lado `s`."""
+    r = s / 2.0
+
+    def P(pts):
+        return [(cx + x * r, cy + y * r) for x, y in pts]
+
+    dark = _darken(col, 0.55)
+    if name == "heart":
+        _poly(img, P(_HEART), fill=col)
+        _poly(img, P([(-0.45, -0.35), (-0.2, -0.55), (-0.05, -0.4), (-0.3, -0.2)]), fill=(255, 255, 255, 120))
+    elif name == "sword":
+        blade = [(0, -1), (0.17, -0.62), (0.17, 0.28), (-0.17, 0.28), (-0.17, -0.62)]
+        guard = [(-0.52, 0.28), (0.52, 0.28), (0.52, 0.42), (-0.52, 0.42)]
+        grip = [(-0.08, 0.42), (0.08, 0.42), (0.08, 0.82), (-0.08, 0.82)]
+        pom = [(-0.16, 0.82), (0.16, 0.82), (0.16, 1.0), (-0.16, 1.0)]
+        for part, c in ((blade, col), (guard, _lighten(col, 0.2)), (grip, dark), (pom, _lighten(col, 0.2))):
+            _poly(img, P(_rot(part, 45)), fill=c)
+    elif name == "shield":
+        _poly(img, P([(-0.8, -0.7), (0, -0.98), (0.8, -0.7), (0.8, 0.1), (0.55, 0.58), (0, 1.0), (-0.55, 0.58), (-0.8, 0.1)]), fill=col)
+        _poly(img, P([(0, -0.7), (0.5, -0.5), (0.5, 0.05), (0.32, 0.4), (0, 0.7)]), fill=(255, 255, 255, 70))
+    elif name == "bolt":
+        _poly(img, P([(0.28, -1), (-0.55, 0.12), (-0.04, 0.12), (-0.28, 1), (0.58, -0.2), (0.06, -0.2)]), fill=col)
+    elif name == "flame":
+        _poly(img, P([(0.05, -1), (0.42, -0.45), (0.72, 0.12), (0.62, 0.68), (0.25, 0.98), (-0.25, 0.98),
+                      (-0.62, 0.68), (-0.72, 0.1), (-0.4, -0.25), (-0.18, -0.55)]), fill=col)
+        _poly(img, P([(0.04, -0.15), (0.3, 0.3), (0.28, 0.72), (0, 0.9), (-0.28, 0.72), (-0.3, 0.3)]), fill=_lighten(col, 0.55))
+    elif name == "coin":
+        _ell(img, (cx - r, cy - r, cx + r, cy + r), fill=col, outline=dark, width=max(1, int(s * 0.08)))
+        _ell(img, (cx - r * 0.62, cy - r * 0.62, cx + r * 0.62, cy + r * 0.62), outline=_darken(col, 0.25), width=max(1, int(s * 0.07)))
+        _poly(img, P([(-0.08, -0.34), (0.08, -0.34), (0.08, 0.34), (-0.08, 0.34)]), fill=_darken(col, 0.25))
+    elif name == "orb":
+        box = (cx - r, cy - r, cx + r, cy + r)
+        _ell(img, box, fill=(236, 240, 250))
+        _mpaint(img, (int(cx - r), int(cy - r), int(cx + r), int(cy + r)),
+                lambda d, sc, ox, oy: d.pieslice((0, 0, int(2 * r) * sc - 1, int(2 * r) * sc - 1), 180, 360, fill=255), col)
+        _line(img, (cx - r, cy), (cx + r, cy), (20, 22, 32), max(2, int(s * 0.12)))
+        _ell(img, (cx - r * 0.32, cy - r * 0.32, cx + r * 0.32, cy + r * 0.32), fill=(236, 240, 250), outline=(20, 22, 32), width=max(1, int(s * 0.09)))
+        _ell(img, box, outline=(20, 22, 32), width=max(1, int(s * 0.08)))
+    elif name == "paw":
+        _ell(img, (cx - r * 0.5, cy - r * 0.02, cx + r * 0.5, cy + r * 0.86), fill=col)
+        for (ox, oy, rr_) in ((-0.78, -0.12, 0.2), (-0.3, -0.62, 0.22), (0.3, -0.62, 0.22), (0.78, -0.12, 0.2)):
+            _ell(img, (cx + (ox - rr_) * r, cy + (oy - rr_) * r, cx + (ox + rr_) * r, cy + (oy + rr_) * r), fill=col)
+    elif name == "book":
+        _poly(img, P([(-0.78, -0.82), (0.78, -0.82), (0.78, 0.82), (-0.78, 0.82)]), fill=col)
+        _poly(img, P([(-0.78, -0.82), (-0.48, -0.82), (-0.48, 0.82), (-0.78, 0.82)]), fill=dark)
+        for yy in (-0.38, 0.0, 0.38):
+            _poly(img, P([(-0.2, yy - 0.06), (0.52, yy - 0.06), (0.52, yy + 0.06), (-0.2, yy + 0.06)]), fill=(255, 255, 255, 150))
+    elif name == "tower":
+        _poly(img, P([(-0.7, -1), (-0.4, -1), (-0.4, -0.75), (-0.15, -0.75), (-0.15, -1), (0.15, -1), (0.15, -0.75),
+                      (0.4, -0.75), (0.4, -1), (0.7, -1), (0.7, -0.5), (0.5, -0.4), (0.5, 1), (-0.5, 1), (-0.5, -0.4), (-0.7, -0.5)]), fill=col)
+        _poly(img, P([(-0.14, 0.2), (0.14, 0.2), (0.14, 1), (-0.14, 1)]), fill=dark)
+    elif name == "medal":
+        _poly(img, P([(-0.62, -1), (-0.2, -1), (0.1, -0.1), (-0.3, -0.1)]), fill=_darken(col, 0.25))
+        _poly(img, P([(0.62, -1), (0.2, -1), (-0.1, -0.1), (0.3, -0.1)]), fill=_darken(col, 0.4))
+        _ell(img, (cx - r * 0.66, cy - r * 0.02, cx + r * 0.66, cy + r * 1.0 + 0), fill=col, outline=dark, width=max(1, int(s * 0.07)))
+        _poly(img, _star_pts(cx, cy + r * 0.5, r * 0.7), fill=_lighten(col, 0.6))
+    elif name == "trophy":
+        _poly(img, P([(-0.7, -0.85), (0.7, -0.85), (0.6, 0.0), (0.3, 0.3), (0.15, 0.4), (0.15, 0.62), (-0.15, 0.62), (-0.15, 0.4), (-0.3, 0.3), (-0.6, 0.0)]), fill=col)
+        _poly(img, P([(-0.45, 0.62), (0.45, 0.62), (0.45, 0.9), (-0.45, 0.9)]), fill=dark)
+    elif name == "crown":
+        _poly(img, P([(-0.9, 0.7), (-0.9, -0.55), (-0.45, 0.0), (0.0, -0.8), (0.45, 0.0), (0.9, -0.55), (0.9, 0.7)]), fill=col)
+    elif name == "up":
+        _poly(img, P([(0, -0.85), (0.9, 0.55), (-0.9, 0.55)]), fill=col)
+    elif name == "down":
+        _poly(img, P([(0, 0.85), (0.9, -0.55), (-0.9, -0.55)]), fill=col)
+    elif name == "cross":
+        _line(img, (cx - r * 0.7, cy - r * 0.7), (cx + r * 0.7, cy + r * 0.7), col, max(2, int(s * 0.18)))
+        _line(img, (cx + r * 0.7, cy - r * 0.7), (cx - r * 0.7, cy + r * 0.7), col, max(2, int(s * 0.18)))
+    elif name == "star":
+        _poly(img, _star_pts(cx, cy, s), fill=col)
+    elif name == "diamond":
+        _poly(img, P([(0, -1), (0.8, 0), (0, 1), (-0.8, 0)]), fill=col)
+
+
+def _stars(img, x, y, filled, total=MAX_STARS, size=20, gap=5) -> int:
+    """Estrellas vectoriales AA. Devuelve el ancho ocupado."""
+    for i in range(total):
+        cx = x + i * (size + gap) + size / 2
+        cy = y + size / 2
+        if i < filled:
+            _poly(img, _star_pts(cx, cy, size * 1.12), fill=(255, 205, 60), outline=(255, 244, 170), width=1)
+        else:
+            _poly(img, _star_pts(cx, cy, size * 1.12), fill=(38, 42, 58), outline=(88, 96, 124), width=1)
+    return total * (size + gap) - gap
+
+
+# =====================================================================
+# COMPONENTES: chips, barras, retratos
+# =====================================================================
+def _chip(img, d, x, y, text, fg, bg, font=None, h=24, px=10, icon=None, outline=None, align="l") -> int:
+    """Pastilla redondeada. align='r' → x es el borde derecho. Devuelve el ancho."""
+    font = font or _font(12, weight="bold")
+    text = _clean(text)
+    isz = int(h * 0.56)
+    w = px * 2 + _tw(text, font) + ((isz + 6) if icon else 0)
+    x0 = x - w if align == "r" else x
+    _rr(img, (x0, y, x0 + w, y + h), h // 2, fill=bg, outline=outline, width=1)
+    tx = x0 + px
+    if icon:
+        _icon(img, icon, tx + isz / 2, y + h / 2, isz, fg)
+        tx += isz + 6
+    _txt(d, tx, y + h / 2, text, font, fg, valign="m")
+    return w
+
+
+@lru_cache(maxsize=128)
+def _art_cached(species_id: str, w: int, h: int, gray: bool = False) -> Image.Image:
     p = image_path(species_id)
+    art = None
     if os.path.isfile(p):
         try:
-            return Image.open(p).convert("RGBA").resize(size, Image.Resampling.LANCZOS)
+            art = Image.open(p).convert("RGBA").resize((w, h), Image.Resampling.LANCZOS)
         except Exception:
-            pass
-    fallback = Image.new("RGBA", size, (40, 45, 65, 255))
-    return fallback
+            art = None
+    if art is None:
+        art = _grad((w, h), (44, 48, 70), (24, 26, 40), "d")
+    # viñeta suave para integrar la ilustración con el marco
+    rad = Image.radial_gradient("L").resize((w, h), Image.Resampling.BILINEAR)
+    shade = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    shade.putalpha(rad.point(lambda v: int(max(0, v - 110) * 0.85)))
+    art.alpha_composite(shade)
+    if gray:
+        g = art.convert("L").point(lambda v: int(v * 0.5)).convert("RGBA")
+        return g
+    return art
 
 
-def _rounded_image(img: Image.Image, radius: int) -> Image.Image:
-    mask = Image.new("L", img.size, 0)
-    md = ImageDraw.Draw(mask)
-    md.rounded_rectangle((0, 0, img.size[0], img.size[1]), radius=radius, fill=255)
-    out = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    out.paste(img, (0, 0), mask)
-    return out
+def _art_tile(img, species_id, box, r, border=None, border_w=3, gray=False):
+    x0, y0, x1, y1 = (int(v) for v in box)
+    art = _art_cached(species_id, x1 - x0, y1 - y0, gray)
+    _rr(img, box, r, fill=art)
+    if border is not None:
+        _rr(img, box, r, outline=border, width=border_w)
 
 
-def _draw_bar(
-    d: ImageDraw.ImageDraw,
-    x: int,
-    y: int,
-    w: int,
-    h: int,
-    ratio: float,
-    fill_col: tuple[int, int, int],
-    bg_col: tuple[int, int, int, int] = (22, 26, 38, 230),
-):
-    ratio = max(0.0, min(1.0, float(ratio)))
+def _hp_palette(ratio: float):
+    """Verde neón > ámbar > rojo alerta (claro, base)."""
+    if ratio > 0.50:
+        return (150, 255, 190), (28, 205, 110)
+    if ratio > 0.25:
+        return (255, 226, 120), (255, 150, 28)
+    return (255, 140, 140), (232, 40, 62)
+
+
+def _bar(img, box, ratio, c_light, c_base, shine=True, ticks=False, glow=True, pattern=False):
+    """Barra de progreso con degradado, brillo, borde y (opcional) marcas / patrón diagonal."""
+    x0, y0, x1, y1 = (int(v) for v in box)
+    w, h = x1 - x0, y1 - y0
     r = h // 2
-    d.rounded_rectangle((x, y, x + w, y + h), radius=r, fill=bg_col, outline=(255, 255, 255, 40), width=1)
+    ratio = max(0.0, min(1.0, float(ratio)))
+    _rr(img, (x0 - 1, y0 - 1, x1 + 1, y1 + 1), r + 1, fill=(8, 9, 14, 255), outline=(255, 255, 255, 46), width=1)
     fw = int(w * ratio)
     if fw > 0:
         fw = max(h, fw)
-        d.rounded_rectangle((x, y, x + min(w, fw), y + h), radius=r, fill=(*fill_col, 255))
+        fill_box = (x0, y0, x0 + min(w, fw), y1)
+        if glow:
+            _halo(img, fill_box, c_base, blur=7, alpha=90, r=r)
+        g = _grad((fill_box[2] - fill_box[0], h), c_light, c_base, "v")
+        if pattern:
+            pat = Image.new("RGBA", g.size, (0, 0, 0, 0))
+            pd = ImageDraw.Draw(pat)
+            for sx in range(-h, g.size[0] + h, 12):
+                pd.polygon([(sx, h), (sx + 6, h), (sx + 6 + h, 0), (sx + h, 0)], fill=(255, 255, 255, 34))
+            g.alpha_composite(pat)
+        _rr(img, fill_box, r, fill=g)
+        if shine:
+            _rr(img, (fill_box[0] + 3, y0 + 2, fill_box[2] - 3, y0 + max(3, h // 2 - 1)), max(1, h // 4), fill=(255, 255, 255, 62))
+    if ticks:
+        for k in (1, 2, 3):
+            tx = x0 + int(w * k / 4)
+            _line(img, (tx, y0 + 1), (tx, y1 - 1), (8, 9, 14, 150), 1)
 
 
-def _fit(text: str, font, max_w: int) -> str:
-    """Recorta el texto con '…' para que quepa en max_w píxeles."""
-    if font.getlength(text) <= max_w:
-        return text
-    while text and font.getlength(text + "…") > max_w:
-        text = text[:-1]
-    return text + "…"
+def _hp_bar(img, box, ratio, shield: float = 0.0):
+    c_l, c_b = _hp_palette(ratio)
+    _bar(img, box, ratio, c_l, c_b, ticks=True)
+    if shield > 0:
+        x0, y0, x1, y1 = box
+        sw = int((x1 - x0) * min(1.0, shield))
+        _rr(img, (x0 - 2, y0 - 2, x0 + max(sw, y1 - y0), y1 + 2), (y1 - y0) // 2 + 2, outline=(*CYAN, 230), width=2)
 
 
-def _draw_stars(d, x: int, y: int, filled: int, total: int = MAX_STARS, size: int = 20, gap: int = 6):
-    """Dibuja estrellas vectoriales (no dependen de la fuente)."""
-    import math
-    for i in range(total):
-        cx = x + i * (size * 2 + gap) // 2 + size // 2
-        cy = y + size // 2
-        pts = []
-        for k in range(10):
-            ang = -math.pi / 2 + k * math.pi / 5
-            rr = size / 2 if k % 2 == 0 else size / 4.2
-            pts.append((cx + rr * math.cos(ang), cy + rr * math.sin(ang)))
-        if i < filled:
-            d.polygon(pts, fill=(255, 205, 50, 255), outline=(255, 245, 160, 255))
-        else:
-            d.polygon(pts, fill=(40, 46, 66, 255), outline=(110, 120, 150, 255))
-    return x + total * (size + gap // 2 + size // 2)
+def _frame(img, box, r, c1, c2, fill=(21, 23, 33, 240), width=3, inner=True):
+    x0, y0, x1, y1 = (int(v) for v in box)
+    _rr(img, box, r, fill=fill)
+    _rr(img, box, r, outline=_grad((x1 - x0, y1 - y0), c1, c2, "d"), width=width)
+    if inner:
+        _rr(img, (x0 + width + 3, y0 + width + 3, x1 - width - 3, y1 - width - 3), max(4, r - width - 3), outline=(255, 255, 255, 14), width=1)
+
+
+def _panel(img, box, r=14, accent=None, fill=None):
+    _rr(img, box, r, fill=fill or (*PANEL_HI, 235), outline=(*(accent or (255, 255, 255)), 56 if accent else 22), width=1)
+
+
+def _clip_rr(size, box, r) -> Image.Image:
+    m = Image.new("L", (size[0] * 2, size[1] * 2), 0)
+    ImageDraw.Draw(m).rounded_rectangle(tuple(v * 2 for v in box), radius=r * 2, fill=255)
+    return m.resize(size, Image.Resampling.BOX)
 
 
 def _to_discord_file(img: Image.Image, filename: str) -> discord.File:
     buf = io.BytesIO()
-    img.convert("RGB").save(buf, format="JPEG", quality=92)
+    img.convert("RGB").save(buf, format="JPEG", quality=94, subsampling=0, optimize=True)
     buf.seek(0)
     return discord.File(buf, filename=filename)
+
+
+def _display(text, fallback="ENTRENADOR", limit=24) -> str:
+    return (_clean(text, limit) or fallback).upper()
 
 
 # =====================================================================
@@ -132,106 +626,101 @@ def render_pet_card(pet: dict, owner_name: Optional[str] = None) -> tuple[discor
     el = ELEMENTS[sp["element"]]
     el_col = ELEMENT_COLORS.get(sp["element"], (255, 140, 40))
     rar_col = _int_to_rgb(rar["color"])
+    stars = int(pet.get("stars") or 0)
+    lvl = pet.get("level", 1)
+    holo = RARITY_HOLO.get(sp["rarity"], 8)
 
     W, H = 960, 540
-    img = Image.new("RGBA", (W, H), (14, 17, 26, 255))
-
-    # Glow ambiental de fondo
-    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow)
-    gd.ellipse((-80, -60, 520, 580), fill=(*el_col, 85))
-    gd.ellipse((480, 40, 1020, 560), fill=(*rar_col, 65))
-    glow = glow.filter(ImageFilter.GaussianBlur(55))
-    img = Image.alpha_composite(img, glow)
-
+    img = _canvas(W, H, [(190, 120, 380, 320, el_col, 95), (800, 470, 380, 260, rar_col, 70)])
     d = ImageDraw.Draw(img, "RGBA")
-    # Marco exterior de la carta
-    d.rounded_rectangle((12, 12, W - 12, H - 12), radius=26, fill=(20, 24, 36, 215), outline=(*rar_col, 220), width=3)
-    d.rounded_rectangle((18, 18, W - 18, H - 18), radius=22, outline=(*el_col, 90), width=1)
 
-    # Panel izquierdo: Ilustración de la criatura
-    art_size = (360, 360)
-    art = _rounded_image(_load_creature_art(sp["id"], art_size), 22)
-    art_x, art_y = 38, 78
-    d.rounded_rectangle(
-        (art_x - 4, art_y - 4, art_x + art_size[0] + 4, art_y + art_size[1] + 4),
-        radius=25,
-        fill=(12, 15, 22, 255),
-        outline=(*el_col, 230),
-        width=3,
-    )
-    img.paste(art, (art_x, art_y), art)
+    card = (10, 10, W - 10, H - 10)
+    _frame(img, card, 30, rar_col, el_col)
+    _holo(img, card, 30, holo)
 
-    # Cabecera sobre el retrato: #ID y Rareza
-    f_badge = _font(18, bold=True)
-    d.rounded_rectangle((38, 32, 125, 66), radius=12, fill=(*el_col, 230))
-    d.text((54, 37), f"#{sp['num']:02d}", font=f_badge, fill=(15, 18, 25, 255))
+    # ---- Columna izquierda: ilustración
+    art_box = (38, 40, 398, 400)
+    _halo(img, art_box, el_col, blur=16, alpha=120, r=24)
+    _art_tile(img, sp["id"], art_box, 24, border=_grad((360, 360), _lighten(el_col, 0.3), el_col, "d"), border_w=3)
+    _holo(img, art_box, 24, int(holo * 1.5))
+    _chip(img, d, 52, 52, f"#{sp['num']:02d}", INK, (*el_col, 240), _font(13, weight="black"), h=26, px=11)
+    _chip(img, d, 384, 52, rar["name"].upper(), INK, (*rar_col, 245), _font(12, weight="black"), h=26, px=11, icon="diamond", align="r")
 
-    d.rounded_rectangle((135, 32, 398, 66), radius=12, fill=(30, 36, 52, 240), outline=(*rar_col, 200), width=2)
-    d.text((152, 37), f"{rar['name'].upper()}  •  {el['name'].upper()}", font=f_badge, fill=(*rar_col, 255))
+    # Panel de ascensión
+    _panel(img, (38, 414, 398, 500), r=18, accent=GOLD)
+    _txt(d, 58, 426, "ASCENSIÓN", _font(11, weight="bold"), MUTED)
+    _stars(img, 58, 448, stars, MAX_STARS, size=26, gap=9)
+    _txt(d, 378, 424, f"+{int(stars * STAR_STAT_BONUS * 100)}%", _font(26, weight="black"), GOLD if stars else DIM, align="r")
+    _txt(d, 378, 456, "HP / ATQ", _font(11, weight="bold"), MUTED, align="r")
 
-    # Estrellas bajo el retrato
-    stars = int(pet.get("stars") or 0)
-    d.rounded_rectangle((38, 452, 398, 504), radius=14, fill=(26, 30, 44, 240), outline=(255, 205, 55, 150), width=2)
-    d.text((58, 465), "ASCENSIÓN", font=_font(20, bold=True), fill=(255, 215, 65, 255))
-    _draw_stars(d, 190, 465, stars, MAX_STARS, size=26, gap=10)
-
-    # Panel derecho: Estadísticas, Pasiva y Habilidades
-    rx = 426
-    f_title = _font(32, bold=True)
-    f_sub = _font(18, bold=False)
-    f_sec = _font(17, bold=True)
-    f_small = _font(15, bold=False)
-
-    disp_name = pet.get("nickname") or sp["name"]
-    d.text((rx, 30), disp_name.upper()[:20], font=f_title, fill=(255, 255, 255, 255))
-    lvl = pet.get("level", 1)
+    # ---- Columna derecha
+    rx, rr_ = 428, W - 38
+    rw = rr_ - rx
     cp = pet_power(pet)
+    disp_name = _display(pet.get("nickname") or sp["name"], "TROBIMON", 22)
+    f_name = _font(34, weight="black")
+    _txt(d, rx, 32, _fit(disp_name, f_name, rw - 150), f_name, TEXT, shadow=True)
+    _chip(img, d, rr_, 36, f"{cp:,} CP", GOLD, (*GOLD, 34), _font(14, weight="black"), h=32, px=13, icon="bolt", outline=(*GOLD, 150), align="r")
+    sub = f"{sp['name']}  ·  " + (f"Entrenador: {_clean(owner_name, 18)}" if owner_name else "Ficha del Trobidex")
+    _txt(d, rx, 76, _fit(sub, _font(14), rw), _font(14), MUTED)
 
-    # Pill de Nivel y CP
-    d.rounded_rectangle((W - 225, 32, W - 36, 72), radius=14, fill=(*el_col, 45), outline=(*el_col, 220), width=2)
-    d.text((W - 208, 40), f"NV.{lvl}  •  {cp} CP", font=_font(19, bold=True), fill=(255, 235, 140, 255))
+    cx_ = rx
+    cx_ += _chip(img, d, cx_, 98, f"NV. {lvl}", TEXT, (*PANEL_HI, 255), _font(12, weight="black"), h=24, px=11, outline=(255, 255, 255, 40)) + 8
+    cx_ += _chip(img, d, cx_, 98, el["name"].upper(), INK, (*el_col, 240), _font(12, weight="black"), h=24, px=11, icon="diamond") + 8
+    if sp.get("stage"):
+        _chip(img, d, cx_, 98, f"ETAPA {sp['stage']}", MUTED, (*PANEL, 255), _font(12, weight="bold"), h=24, px=11, outline=(255, 255, 255, 30))
 
-    sub_line = f"Especie: {sp['name']}   |   " + (f"Entrenador: {owner_name}" if owner_name else "Ficha de Trobidex")
-    d.text((rx, 72), sub_line[:52], font=f_sub, fill=(175, 185, 210, 255))
-
-    # Barras de HP, ATQ y XP
+    # ---- Estadísticas HP / ATQ
     hp, atk = pet_stats(sp["id"], lvl, pet.get("held_item"), stars)
+    bw = (rw - 12) // 2
+    for i, (lab, val, ratio, icon, col) in enumerate([
+        ("VIDA", hp, hp / 650.0, "heart", GREEN),
+        ("ATAQUE", atk, atk / 180.0, "sword", (255, 160, 70)),
+    ]):
+        bx = rx + i * (bw + 12)
+        _panel(img, (bx, 130, bx + bw, 198), r=14, accent=col)
+        _icon(img, icon, bx + 26, 152, 22, col)
+        _txt(d, bx + 46, 140, lab, _font(11, weight="bold"), MUTED)
+        _txt(d, bx + 46, 154, str(val), _font(22, weight="black"), TEXT)
+        _bar(img, (bx + 14, 184, bx + bw - 14, 192), min(1.0, ratio), _lighten(col, 0.4), col, shine=False, glow=False)
+
+    # ---- XP
     xp = pet.get("xp", 0)
     xp_need = max(1, pet_xp_needed(lvl))
+    _txt(d, rx, 213, "EXP", _font(12, weight="bold"), MUTED, valign="m")
+    _bar(img, (rx + 44, 207, rr_ - 108, 219), xp / xp_need, (160, 225, 255), (60, 165, 255), pattern=True)
+    _txt(d, rr_, 213, f"{xp}/{xp_need}", _font(12, weight="bold"), TEXT, align="r", valign="m")
 
-    # HP
-    d.text((rx, 108), f"VIDA (HP): {hp}", font=f_sec, fill=(105, 245, 150, 255))
-    _draw_bar(d, rx + 165, 112, 330, 16, min(1.0, hp / 650.0), (65, 225, 125))
-    # ATQ
-    d.text((rx, 136), f"ATAQUE: {atk}", font=f_sec, fill=(255, 165, 75, 255))
-    _draw_bar(d, rx + 165, 140, 330, 16, min(1.0, atk / 180.0), (255, 145, 55))
-    # XP
-    d.text((rx, 164), f"EXP: {xp}/{xp_need}", font=f_sec, fill=(110, 215, 255, 255))
-    _draw_bar(d, rx + 165, 168, 330, 16, xp / xp_need, (75, 195, 255))
-
-    # Caja de Pasiva + Objeto Equipado
+    # ---- Pasiva + objeto
     pas = sp.get("passive", {})
     held_id = pet.get("held_item")
-    held_name = ITEMS[held_id]["name"] if held_id and held_id in ITEMS else "Ninguno"
-    box_w = W - 36 - rx
-    d.rounded_rectangle((rx, 196, W - 36, 256), radius=14, fill=(28, 34, 52, 235), outline=(*el_col, 150), width=2)
-    f_p1 = _font(15, bold=True)
-    d.text((rx + 14, 202), _fit(f"PASIVA: {pas.get('name', 'Ninguna').upper()}  |  OBJETO: {held_name.upper()}", f_p1, box_w - 28), font=f_p1, fill=(255, 220, 95, 255))
-    d.text((rx + 14, 227), _fit(pas.get("desc", ""), f_small, box_w - 28), font=f_small, fill=(215, 225, 245, 255))
+    held_name = ITEMS[held_id]["name"] if held_id and held_id in ITEMS else "Sin objeto"
+    _panel(img, (rx, 236, rr_, 292), r=14, accent=el_col)
+    _icon(img, "diamond", rx + 20, 255, 14, el_col)
+    f_pn = _font(14, weight="bold")
+    _txt(d, rx + 36, 247, _fit(f"PASIVA · {pas.get('name', 'Ninguna')}".upper(), f_pn, rw - 200), f_pn, GOLD, valign="m")
+    _chip(img, d, rr_ - 10, 244, held_name, TEXT, (255, 255, 255, 22), _font(11, weight="bold"), h=22, px=9, icon="shield", align="r")
+    pd_txt = re.sub(r"^\[[^\]]*\]\s*", "", pas.get("desc", ""))
+    _txt(d, rx + 16, 268, _fit(pd_txt, _font(12), rw - 32), _font(12), (205, 212, 232))
 
-    # Lista de Habilidades (4 + 1 secreta)
-    d.text((rx, 264), "ARSENAL DE HABILIDADES", font=f_sec, fill=(*el_col, 255))
-    skills = pet_skills(pet)
-    sy = 288
-    f_sk = _font(14, bold=True)
-    f_sd = _font(12, bold=False)
-    for sk in skills[:5]:
-        cd_txt = "sin espera" if sk["cd"] == 0 else f"CD {sk['cd']}t"
-        d.rounded_rectangle((rx, sy, W - 36, sy + 41), radius=10, fill=(26, 31, 46, 230), outline=(255, 255, 255, 35), width=1)
-        d.text((rx + 12, sy + 3), _fit(f"{sk['name'].upper()}   x{sk['dmg_mult']} · {cd_txt}", f_sk, box_w - 24), font=f_sk, fill=(255, 255, 255, 255))
-        d.text((rx + 12, sy + 22), _fit(sk["desc"], f_sd, box_w - 24), font=f_sd, fill=(165, 180, 208, 255))
-        sy += 46
+    # ---- Habilidades
+    _rr(img, (rx, 303, rx + 4, 316), 2, fill=el_col)
+    _txt(d, rx + 12, 303, "ARSENAL DE HABILIDADES", _font(11, weight="black"), el_col)
+    sy = 322
+    f_sk, f_sd, f_ch = _font(13, weight="bold"), _font(11), _font(10, weight="black")
+    for idx, sk in enumerate(pet_skills(pet)[:5]):
+        ultimate = idx == 3
+        secret = idx == 4
+        tint = GOLD if ultimate else ((190, 140, 255) if secret else el_col)
+        _rr(img, (rx, sy, rr_, sy + 34), 10, fill=(*PANEL, 235), outline=(*tint, 70 if (ultimate or secret) else 28), width=1)
+        _rr(img, (rx + 7, sy + 8, rx + 10, sy + 26), 1, fill=tint)
+        cd_txt = "SIN ESPERA" if sk["cd"] == 0 else f"CD {sk['cd']}T"
+        cw = _chip(img, d, rr_ - 8, sy + 8, cd_txt, MUTED, (255, 255, 255, 18), f_ch, h=18, px=8, align="r")
+        mw = _chip(img, d, rr_ - 16 - cw, sy + 8, f"x{sk['dmg_mult']}", INK, (*tint, 235), f_ch, h=18, px=8, align="r")
+        room = rw - 28 - cw - mw - 22
+        _txt(d, rx + 18, sy + 4, _fit(sk["name"].upper(), f_sk, room), f_sk, TEXT)
+        _txt(d, rx + 18, sy + 19, _fit(sk["desc"], f_sd, room), f_sd, MUTED)
+        sy += 37
 
     fname = f"card_{sp['id']}.jpg"
     return _to_discord_file(img, fname), f"attachment://{fname}"
@@ -241,35 +730,33 @@ def render_pet_card(pet: dict, owner_name: Optional[str] = None) -> tuple[discor
 # 2. BANNER GRÁFICO DE EQUIPO 3v3 (/equipo ver)
 # =====================================================================
 def render_team_banner(owner_name: str, team: list[dict], synergy: dict, total_cp: int, tower_floor: int) -> tuple[discord.File, str]:
-    W, H = 1080, 500
-    img = Image.new("RGBA", (W, H), (13, 16, 25, 255))
-
-    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow)
+    W, H = 1080, 552
+    blobs = []
     for idx, p in enumerate(team[:3]):
-        el_col = ELEMENT_COLORS.get(CREATURES[p["species_id"]]["element"], (255, 140, 40))
-        cx = 190 + idx * 350
-        gd.ellipse((cx - 170, 80, cx + 170, 460), fill=(*el_col, 75))
-    glow = glow.filter(ImageFilter.GaussianBlur(50))
-    img = Image.alpha_composite(img, glow)
-
+        col = ELEMENT_COLORS.get(CREATURES[p["species_id"]]["element"], (255, 140, 40))
+        blobs.append((24 + idx * 348 + 168, 300, 320, 330, col, 80))
+    img = _canvas(W, H, blobs)
     d = ImageDraw.Draw(img, "RGBA")
-    d.rounded_rectangle((10, 10, W - 10, H - 10), radius=24, fill=(18, 22, 34, 215), outline=(255, 165, 50, 200), width=3)
 
-    # Header
-    d.rounded_rectangle((26, 22, W - 26, 82), radius=16, fill=(28, 34, 52, 240), outline=(255, 255, 255, 45), width=1)
-    d.text((44, 34), f"ESCUADRÓN 3v3 DE {owner_name.upper()[:22]}", font=_font(26, bold=True), fill=(255, 255, 255, 255))
-    d.text((W - 430, 36), f"PODER: {total_cp:,} CP   •   TORRE: PISO {tower_floor}", font=_font(22, bold=True), fill=(255, 215, 75, 255))
+    _frame(img, (8, 8, W - 8, H - 8), 28, (255, 190, 70), (150, 110, 255), fill=(19, 21, 31, 232))
 
-    slot_labels = ["PUESTO 1 · LÍDER", "PUESTO 2 · VANGUARDIA", "PUESTO 3 · APOYO"]
-    card_w, card_h = 326, 386
+    # Cabecera
+    _rr(img, (24, 22, W - 24, 78), 16, fill=(*PANEL_HI, 245), outline=(255, 255, 255, 28), width=1)
+    _icon(img, "shield", 52, 50, 26, GOLD)
+    f_t = _font(24, weight="black")
+    _txt(d, 74, 50, _fit(f"ESCUADRÓN DE {_display(owner_name, 'ENTRENADOR', 22)}", f_t, 560), f_t, TEXT, valign="m")
+    tw_ = _chip(img, d, W - 40, 36, f"PISO {tower_floor}", (205, 150, 255), (190, 120, 255, 36), _font(14, weight="black"), h=32, px=13, icon="tower", outline=(190, 120, 255, 150), align="r")
+    _chip(img, d, W - 40 - tw_ - 10, 36, f"{total_cp:,} CP", GOLD, (*GOLD, 34), _font(14, weight="black"), h=32, px=13, icon="bolt", outline=(*GOLD, 150), align="r")
 
+    slot_labels = ["LÍDER", "VANGUARDIA", "APOYO"]
+    card_w, card_h, top = 336, 440, 92
     for idx in range(3):
-        cx = 26 + idx * (card_w + 25)
-        cy = 96
+        cx = 24 + idx * (card_w + 12)
+        box = (cx, top, cx + card_w, top + card_h)
         if idx >= len(team):
-            d.rounded_rectangle((cx, cy, cx + card_w, cy + card_h), radius=20, fill=(22, 26, 38, 180), outline=(255, 255, 255, 35), width=2)
-            d.text((cx + 75, cy + 175), "PUESTO VACÍO", font=_font(22, bold=True), fill=(110, 120, 145, 255))
+            _rr(img, box, 22, fill=(*PANEL, 170), outline=(255, 255, 255, 34), width=2)
+            _txt(d, cx + card_w // 2, top + card_h // 2 - 10, "PUESTO VACÍO", _font(20, weight="black"), DIM, align="c", valign="m")
+            _txt(d, cx + card_w // 2, top + card_h // 2 + 16, "Usa /equipo asignar", _font(13), DIM, align="c", valign="m")
             continue
 
         p = team[idx]
@@ -283,218 +770,228 @@ def render_team_banner(owner_name: str, team: list[dict], synergy: dict, total_c
         hp = int(hp * (1.0 + synergy.get("hp_mult", 0.0)))
         atk = int(atk * (1.0 + synergy.get("atk_mult", 0.0)))
 
-        d.rounded_rectangle((cx, cy, cx + card_w, cy + card_h), radius=20, fill=(24, 29, 44, 240), outline=(*rar_col, 220), width=3)
-        d.rounded_rectangle((cx + 12, cy + 10, cx + card_w - 12, cy + 40), radius=10, fill=(*el_col, 220))
-        d.text((cx + 24, cy + 14), f"{slot_labels[idx]}  (#{p['pet_uid']})", font=_font(15, bold=True), fill=(15, 18, 25, 255))
+        _frame(img, box, 22, rar_col, el_col, fill=(25, 27, 39, 245), width=2)
+        _holo(img, box, 22, RARITY_HOLO.get(sp["rarity"], 8))
 
-        art = _rounded_image(_load_creature_art(sp["id"], (190, 190)), 18)
-        img.paste(art, (cx + 68, cy + 48), art)
-        d.rounded_rectangle((cx + 66, cy + 46, cx + 260, cy + 240), radius=19, outline=(*el_col, 200), width=2)
+        _chip(img, d, cx + 14, top + 14, f"{idx + 1} · {slot_labels[idx]}", INK, (*el_col, 240), _font(11, weight="black"), h=24, px=11)
+        _chip(img, d, cx + card_w - 14, top + 14, f"#{p['pet_uid']}", MUTED, (255, 255, 255, 18), _font(11, weight="bold"), h=24, px=10, align="r")
 
-        name_txt = (p.get("nickname") or sp["name"]).upper()[:16]
-        d.text((cx + 18, cy + 248), f"{name_txt}  •  NV.{p['level']}", font=_font(20, bold=True), fill=(255, 255, 255, 255))
-        d.text((cx + 18, cy + 273), f"{el['name'].upper()} · {pet_power(p)} CP", font=_font(15, bold=True), fill=(255, 215, 70, 255))
-        _draw_stars(d, cx + 200, cy + 273, stars, MAX_STARS, size=16, gap=4)
+        art_box = (cx + 58, top + 46, cx + 278, top + 266)
+        _halo(img, art_box, el_col, blur=14, alpha=110, r=22)
+        _art_tile(img, sp["id"], art_box, 22, border=_grad((220, 220), _lighten(el_col, 0.3), el_col, "d"), border_w=3)
 
-        d.text((cx + 18, cy + 304), f"HP {hp}", font=_font(14, bold=True), fill=(105, 245, 150, 255))
-        _draw_bar(d, cx + 95, cy + 307, 210, 12, min(1.0, hp / 650.0), (65, 225, 125))
-        d.text((cx + 18, cy + 326), f"ATQ {atk}", font=_font(14, bold=True), fill=(255, 165, 75, 255))
-        _draw_bar(d, cx + 95, cy + 329, 210, 12, min(1.0, atk / 180.0), (255, 145, 55))
+        f_n = _font(21, weight="black")
+        name_txt = _display(p.get("nickname") or sp["name"], "TROBIMON", 18)
+        _txt(d, cx + 18, top + 278, _fit(name_txt, f_n, card_w - 36), f_n, TEXT)
+        x_ = cx + 18
+        x_ += _chip(img, d, x_, top + 310, f"NV. {p['level']}", TEXT, (*PANEL_HI, 255), _font(11, weight="black"), h=22, px=10, outline=(255, 255, 255, 38)) + 6
+        x_ += _chip(img, d, x_, top + 310, el["name"].upper(), INK, (*el_col, 240), _font(11, weight="black"), h=22, px=10, icon="diamond") + 6
+        _chip(img, d, cx + card_w - 18, top + 310, f"{pet_power(p)} CP", GOLD, (*GOLD, 30), _font(11, weight="black"), h=22, px=10, icon="bolt", align="r")
+
+        _stars(img, cx + 18, top + 340, stars, MAX_STARS, size=16, gap=4)
+
+        for r_i, (icon, val, ratio, col) in enumerate([("heart", hp, hp / 650.0, GREEN), ("sword", atk, atk / 180.0, (255, 160, 70))]):
+            ry = top + 366 + r_i * 26
+            _icon(img, icon, cx + 28, ry + 7, 16, col)
+            _txt(d, cx + 44, ry + 7, str(val), _font(14, weight="black"), TEXT, valign="m")
+            _bar(img, (cx + 98, ry + 2, cx + card_w - 20, ry + 12), min(1.0, ratio), _lighten(col, 0.4), col, shine=False, glow=False)
 
         pas_name = sp.get("passive", {}).get("name", "")
         held_name = ITEMS[p["held_item"]]["name"] if p.get("held_item") in ITEMS else "Sin objeto"
-        f_pp = _font(13, bold=False)
-        d.text((cx + 18, cy + 352), _fit(f"Pasiva: {pas_name} · {held_name}", f_pp, card_w - 36), font=f_pp, fill=(185, 195, 220, 255))
+        f_pp = _font(11)
+        _txt(d, cx + 18, top + 422, _fit(f"{pas_name}  ·  {held_name}", f_pp, card_w - 36), f_pp, MUTED, valign="m")
 
     fname = "team_banner.jpg"
     return _to_discord_file(img, fname), f"attachment://{fname}"
 
 
 # =====================================================================
-# 3. BANNER DE ARENA DE COMBATE VS (/mascota entrenar, torre, combatir)
+# 3. ARENA DE COMBATE VS (/mascota entrenar, torre, combatir)
 # =====================================================================
-def _hp_bar_color(ratio: float) -> tuple[int, int, int]:
-    if ratio > 0.50:
-        return (50, 225, 125)   # Verde esmeralda vivo
-    elif ratio > 0.25:
-        return (255, 195, 45)   # Ámbar advertencia
-    return (255, 65, 75)       # Rojo crítico
-
-
 def _get_status_pills(u) -> list[tuple[str, tuple[int, int, int]]]:
     pills = []
-    if getattr(u, 'burn_turns', 0) > 0:
-        pills.append(("QUEMADO", (255, 100, 45)))
-    if getattr(u, 'poison_turns', 0) > 0:
-        pills.append(("VENENO", (135, 230, 60)))
-    if getattr(u, 'expose_turns', 0) > 0:
-        pills.append(("EXPUESTO", (255, 175, 40)))
-    if getattr(u, 'stunned', False):
-        pills.append(("ATURDIDO", (255, 220, 50)))
-    if getattr(u, 'shield', 0) > 0:
-        pills.append((f"ESCUDO {int(u.shield * 100)}%", (75, 210, 255)))
-    if getattr(u, 'thorns_turns', 0) > 0:
-        pills.append(("ESPINAS", (95, 240, 150)))
+    if getattr(u, "burn_turns", 0) > 0:
+        pills.append(("QUEMADO", (255, 110, 50)))
+    if getattr(u, "poison_turns", 0) > 0:
+        pills.append(("VENENO", (150, 235, 70)))
+    if getattr(u, "expose_turns", 0) > 0:
+        pills.append(("EXPUESTO", (255, 180, 50)))
+    if getattr(u, "stunned", False):
+        pills.append(("ATURDIDO", (255, 225, 60)))
+    if getattr(u, "shield", 0) > 0:
+        pills.append((f"ESCUDO {int(u.shield * 100)}%", CYAN))
+    if getattr(u, "thorns_turns", 0) > 0:
+        pills.append(("ESPINAS", (100, 240, 150)))
     return pills
 
 
-def render_battle_banner(side1, side2) -> tuple[discord.File, str]:
-    W, H = 960, 380
-    img = Image.new("RGBA", (W, H), (12, 14, 22, 255))
+def _hp_bar_color(ratio: float) -> tuple[int, int, int]:
+    return _hp_palette(ratio)[1]
 
-    u1 = side1.active
-    u2 = side2.active
-    el1 = ELEMENTS[u1.species["element"]]
-    el2 = ELEMENTS[u2.species["element"]]
+
+def _battle_side(img, d, side, unit, x0, px, mirror, col, adv_state, is_turn, W):
+    """Dibuja un bando: retrato, datos, barra HP, estados, orbes de equipo y pasiva."""
+    sp = unit.species
+    el = ELEMENTS[sp["element"]]
+    ratio = max(0.0, min(1.0, unit.hp / max(1, unit.max_hp)))
+    info_w = 200
+    ax = px  # retrato x
+    psize = 188
+    p_box = (ax, 50, ax + psize, 50 + psize)
+
+    # Pedestal y resplandor
+    _halo(img, p_box, col, blur=18, alpha=130, r=24)
+    _ell(img, (ax + 6, 50 + psize - 14, ax + psize - 6, 50 + psize + 14), fill=(*col, 70), outline=(*col, 190), width=2)
+    _art_tile(img, sp["id"], p_box, 24, border=_grad((psize, psize), _lighten(col, 0.35), col, "d"), border_w=3)
+
+    # Etiqueta de ventaja / desventaja sobre el retrato
+    adv, dis = adv_state
+    if adv and not dis:
+        _chip(img, d, ax + psize // 2 - 48, 50 + psize - 13, "VENTAJA +25%", INK, (*GREEN, 250), _font(11, weight="black"), h=26, px=10, icon="up")
+    elif dis and not adv:
+        _chip(img, d, ax + psize // 2 - 52, 50 + psize - 13, "DESVENTAJA -25%", INK, (*RED, 250), _font(11, weight="black"), h=26, px=10, icon="down")
+
+    # Datos (columna interior)
+    ix = x0
+    owner = _display(side.owner_name, "ENTRENADOR", 18)
+    if is_turn:
+        tw_ = _chip(img, d, ix, 50, "TU TURNO", INK, (*GOLD, 250), _font(10, weight="black"), h=20, px=9)
+        _txt(d, ix + tw_ + 8, 60, _fit(owner, _font(12, weight="bold"), info_w - tw_ - 8), _font(12, weight="bold"), col, valign="m")
+    else:
+        _txt(d, ix, 60, _fit(owner, _font(12, weight="bold"), info_w), _font(12, weight="bold"), col, valign="m")
+    f_n = _font(27, weight="black")
+    _txt(d, ix, 76, _fit(_display(unit.short_name, "TROBIMON", 16), f_n, info_w), f_n, TEXT, shadow=True)
+    cx_ = ix
+    cx_ += _chip(img, d, cx_, 112, f"NV. {unit.pet['level']}", TEXT, (*PANEL_HI, 255), _font(11, weight="black"), h=22, px=10, outline=(255, 255, 255, 38)) + 6
+    _chip(img, d, cx_, 112, el["name"].upper(), INK, (*col, 240), _font(11, weight="black"), h=22, px=10, icon="diamond")
+    _stars(img, ix, 140, unit.stars, MAX_STARS, size=15, gap=4)
+
+    # HP
+    _icon(img, "heart", ix + 8, 175, 15, GREEN if ratio > 0.5 else (RED if ratio <= 0.25 else (255, 190, 60)))
+    _txt(d, ix + 22, 175, f"{unit.hp}", _font(15, weight="black"), TEXT, valign="m")
+    _txt(d, ix + 22 + _tw(f"{unit.hp}", _font(15, weight="black")) + 3, 176, f"/ {unit.max_hp}", _font(12, weight="semibold"), MUTED, valign="m")
+    _txt(d, ix + info_w, 175, f"{int(round(ratio * 100))}%", _font(15, weight="black"), _hp_bar_color(ratio), align="r", valign="m")
+    _hp_bar(img, (ix, 188, ix + info_w, 202), ratio, shield=getattr(unit, "shield", 0.0))
+
+    # ATQ
+    _icon(img, "sword", ix + 8, 220, 15, (255, 160, 70))
+    _txt(d, ix + 22, 220, f"{int(unit.base_atk * unit.atk_mult)}", _font(14, weight="black"), TEXT, valign="m")
+    _txt(d, ix + 22 + _tw(f"{int(unit.base_atk * unit.atk_mult)}", _font(14, weight="black")) + 4, 221, "ATQ", _font(11, weight="semibold"), MUTED, valign="m")
+    if getattr(unit, "atk_mult", 1.0) > 1.01:
+        _chip(img, d, ix + info_w, 210, f"+{int(round((unit.atk_mult - 1) * 100))}% ATQ", INK, (*GREEN, 235), _font(10, weight="black"), h=20, px=8, icon="up", align="r")
+    elif getattr(unit, "atk_mult", 1.0) < 0.99:
+        _chip(img, d, ix + info_w, 210, f"-{int(round((1 - unit.atk_mult) * 100))}% ATQ", INK, (*RED, 235), _font(10, weight="black"), h=20, px=8, icon="down", align="r")
+
+    # Estados
+    pills = _get_status_pills(unit)
+    sx = ix
+    f_p = _font(10, weight="black")
+    for name, pc in pills[:3]:
+        sx += _chip(img, d, sx, 238, name, INK, (*pc, 240), f_p, h=20, px=8) + 5
+    if len(pills) > 3:
+        _chip(img, d, sx, 238, f"+{len(pills) - 3}", TEXT, (255, 255, 255, 40), f_p, h=20, px=8)
+
+    # Equipo: mini-retratos con HP
+    ty = 272
+    for i, u in enumerate(side.units):
+        tx = ax + i * 64 if not mirror else ax + psize - 56 - i * 64
+        tb = (tx, ty, tx + 56, ty + 56)
+        ucol = ELEMENT_COLORS.get(u.species["element"], col)
+        is_active = u is unit
+        if u.alive:
+            _art_tile(img, u.species["id"], tb, 14, border=(*ucol, 255) if is_active else (255, 255, 255, 60), border_w=3 if is_active else 1)
+            ur = max(0.0, min(1.0, u.hp / max(1, u.max_hp)))
+            _bar(img, (tx, ty + 62, tx + 56, ty + 68), ur, *_hp_palette(ur), shine=False, glow=False)
+        else:
+            _art_tile(img, u.species["id"], tb, 14, border=(120, 40, 50, 220), border_w=2, gray=True)
+            _icon(img, "cross", tx + 28, ty + 28, 22, (235, 70, 80))
+            _bar(img, (tx, ty + 62, tx + 56, ty + 68), 0, *_hp_palette(0), shine=False, glow=False)
+
+    # Tarjeta de pasiva del luchador activo
+    pas = getattr(unit, "passive", None) or {}
+    pcx = ix
+    _panel(img, (pcx, 272, pcx + info_w, 346), r=14, accent=col)
+    _icon(img, "diamond", pcx + 16, 288, 11, GOLD)
+    f_pn = _font(12, weight="black")
+    _txt(d, pcx + 28, 288, _fit(pas.get("name", "Sin pasiva").upper(), f_pn, info_w - 40), f_pn, GOLD, valign="m")
+    f_pd = _font(11)
+    desc = re.sub(r"^\[[^\]]*\]\s*", "", pas.get("desc", "") or "")
+    for li, line in enumerate(_wrap(desc, f_pd, info_w - 24, 3)):
+        _txt(d, pcx + 12, 302 + li * 13, line, f_pd, (200, 207, 228))
+
+
+def render_battle_banner(side1, side2, mode_label: str = "", turn: Optional[int] = None) -> tuple[discord.File, str]:
+    W, H = 1024, 440
+    u1, u2 = side1.active, side2.active
+    el1, el2 = ELEMENTS[u1.species["element"]], ELEMENTS[u2.species["element"]]
     c1 = ELEMENT_COLORS.get(u1.species["element"], (255, 110, 45))
     c2 = ELEMENT_COLORS.get(u2.species["element"], (65, 185, 255))
 
-    # Resplandores elementales y atmósfera de arena
-    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow)
-    gd.ellipse((-60, 10, 480, 360), fill=(*c1, 100))
-    gd.ellipse((480, 10, 1020, 360), fill=(*c2, 100))
-    # Resplandor central de choque
-    gd.ellipse((W // 2 - 120, 70, W // 2 + 120, 270), fill=(255, 205, 55, 45))
-    glow = glow.filter(ImageFilter.GaussianBlur(50))
-    img = Image.alpha_composite(img, glow)
+    img = _canvas(W, H, [(190, 190, 420, 360, c1, 105), (W - 190, 190, 420, 360, c2, 105), (W // 2, 210, 220, 300, GOLD, 26)], dots=False)
+
+    # División diagonal dinámica: la línea se inclina hacia el bando con ventaja elemental
+    adv1 = u2.species["element"] in el1.get("beats", [])
+    adv2 = u1.species["element"] in el2.get("beats", [])
+    skew = 46 + (10 if adv1 and not adv2 else (-10 if adv2 and not adv1 else 0))
+    top_x, bot_x = W // 2 + skew, W // 2 - skew
+
+    scene = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(scene, "RGBA")
+    sd.polygon([(0, 0), (top_x, 0), (bot_x, H), (0, H)], fill=(*c1, 34))
+    sd.polygon([(top_x, 0), (W, 0), (W, H), (bot_x, H)], fill=(*c2, 34))
+    # Rejilla de suelo en perspectiva
+    for ly in (262, 290, 326, 372, 428):
+        sd.line([(0, ly), (W, ly)], fill=(255, 255, 255, int(8 + (ly - 250) * 0.12)), width=1)
+    for lx in range(-200, W + 200, 78):
+        sd.line([(W // 2, 236), (lx, H)], fill=(255, 255, 255, 9), width=1)
+    scene.putalpha(ImageChops.multiply(scene.getchannel("A"), _clip_rr((W, H), (8, 8, W - 8, H - 8), 26)))
+    img.alpha_composite(scene)
+
+    # Marco
+    _rr(img, (8, 8, W - 8, H - 8), 26, outline=_grad((W - 16, H - 16), (*c1, 255), (*c2, 255), "h"), width=3)
+    _rr(img, (14, 14, W - 14, H - 14), 21, outline=(255, 255, 255, 14), width=1)
+
+    # Línea de choque con resplandor
+    seam = (W // 2 - 1, 0)
+    for wdt, a in ((14, 26), (7, 60), (2, 230)):
+        _line(img, (top_x, 12), (bot_x, H - 12), (255, 214, 100, a), wdt)
 
     d = ImageDraw.Draw(img, "RGBA")
+    _battle_side(img, d, side1, u1, 244, 34, False, c1, (adv1, adv2), turn == 0, W)
+    _battle_side(img, d, side2, u2, 592, W - 34 - 188, True, c2, (adv2, adv1), turn == 1, W)
 
-    # Rejilla de perspectiva del suelo de combate (arena stadium floor)
-    floor_y = 230
-    for ly in [245, 268, 298, 335]:
-        alpha = int(15 + (ly - floor_y) * 0.4)
-        d.line([(0, ly), (W, ly)], fill=(255, 255, 255, alpha), width=1)
-    for lx in range(40, W, 70):
-        alpha = 18 if abs(lx - W // 2) > 100 else 8
-        d.line([(W // 2, 150), (lx, H)], fill=(255, 255, 255, alpha), width=1)
+    # Emblema VS
+    cx, cy = W // 2, 140
+    _halo(img, (cx - 40, cy - 40, cx + 40, cy + 40), GOLD, blur=16, alpha=110, r=40)
+    _poly(img, [(cx, cy - 46), (cx + 50, cy), (cx, cy + 46), (cx - 50, cy)], fill=(22, 24, 36, 250), outline=_lighten(GOLD, 0.1), width=3)
+    _poly(img, [(cx, cy - 36), (cx + 39, cy), (cx, cy + 36), (cx - 39, cy)], outline=(255, 214, 100, 70), width=1)
+    _txt(d, cx, cy, "VS", _font(28, weight="black"), _lighten(GOLD, 0.3), align="c", valign="m")
 
-    # Marco exterior de la arena
-    d.rounded_rectangle((10, 10, W - 10, H - 10), radius=24, fill=(18, 22, 34, 205), outline=(255, 255, 255, 60), width=2)
+    # Barra inferior: vivos + ventaja elemental + modo
+    by = 360
+    _rr(img, (28, by, W - 28, by + 58), 18, fill=(15, 16, 24, 235), outline=(255, 255, 255, 26), width=1)
+    f_s = _font(12, weight="black")
+    _chip(img, d, 44, by + 17, f"VIVOS {side1.alive_count()}/{len(side1.units)}", c1, (*c1, 34), f_s, h=24, px=12, outline=(*c1, 120))
+    _chip(img, d, W - 44, by + 17, f"VIVOS {side2.alive_count()}/{len(side2.units)}", c2, (*c2, 34), f_s, h=24, px=12, outline=(*c2, 120), align="r")
 
-    # Pedestales luminosos bajo los combatientes
-    d.ellipse((30, 225, 254, 258), fill=(*c1, 75), outline=(*c1, 190), width=2)
-    d.ellipse((W - 254, 225, W - 30, 258), fill=(*c2, 75), outline=(*c2, 190), width=2)
-
-    # Retrato Izquierdo (Jugador 1)
-    art1 = _rounded_image(_load_creature_art(u1.species["id"], (210, 210)), 20)
-    img.paste(art1, (36, 36), art1)
-    d.rounded_rectangle((34, 34, 248, 248), radius=22, outline=(*c1, 240), width=3)
-
-    # Datos Jugador 1
-    d.text((266, 42), side1.owner_name.upper()[:18], font=_font(16, bold=True), fill=(*c1, 255))
-    d.text((266, 66), f"{u1.short_name.upper()[:14]}", font=_font(25, bold=True), fill=(255, 255, 255, 255))
-    d.text((266, 99), f"NV.{u1.pet['level']} · {el1['name'].upper()}", font=_font(15, bold=True), fill=(255, 215, 75, 255))
-    _draw_stars(d, 395, 100, u1.stars, MAX_STARS, size=14, gap=3)
-
-    # Barra HP Jugador 1
-    hp_ratio1 = max(0.0, min(1.0, u1.hp / max(1, u1.max_hp)))
-    bar_col1 = _hp_bar_color(hp_ratio1)
-    _draw_bar(d, 266, 126, 175, 16, hp_ratio1, bar_col1)
-    if getattr(u1, 'shield', 0) > 0:
-        shield_w = int(175 * min(1.0, u1.shield))
-        d.rounded_rectangle((266, 126, 266 + shield_w, 142), radius=8, outline=(90, 230, 255, 240), width=2)
-    pct1_txt = f"{int(hp_ratio1 * 100)}%"
-    d.text((266, 148), f"❤️ {u1.hp}/{u1.max_hp} HP ({pct1_txt})", font=_font(14, bold=True), fill=(215, 230, 248, 255))
-    d.text((266, 168), f"⚔️ {int(u1.base_atk * u1.atk_mult)} ATQ", font=_font(14, bold=True), fill=(255, 180, 95, 255))
-
-    # Pastillas de Estado Jugador 1
-    pills1 = _get_status_pills(u1)
-    px = 266
-    f_pill = _font(11, bold=True)
-    for p_name, p_col in pills1[:3]:
-        pw = int(f_pill.getlength(p_name)) + 12
-        d.rounded_rectangle((px, 192, px + pw, 210), radius=6, fill=(*p_col, 210), outline=(255, 255, 255, 160), width=1)
-        d.text((px + 6, 194), p_name, font=f_pill, fill=(15, 18, 25, 255))
-        px += pw + 6
-
-    # Indicadores de equipo 3v3 Jugador 1 (Orbes 3D con brillo)
-    for idx, unit in enumerate(side1.units):
-        ox = 266 + idx * 42
-        oy = 218
-        if unit.alive:
-            u_col = ELEMENT_COLORS.get(unit.species["element"], c1)
-            d.ellipse((ox, oy, ox + 28, oy + 28), fill=(*u_col, 230), outline=(255, 255, 255, 220), width=2)
-            d.ellipse((ox + 5, oy + 4, ox + 14, oy + 12), fill=(255, 255, 255, 200))
-        else:
-            d.ellipse((ox, oy, ox + 28, oy + 28), fill=(40, 18, 22, 230), outline=(140, 35, 45, 190), width=2)
-            d.line([(ox + 7, oy + 7), (ox + 21, oy + 21)], fill=(230, 65, 65, 240), width=2)
-            d.line([(ox + 21, oy + 7), (ox + 7, oy + 21)], fill=(230, 65, 65, 240), width=2)
-
-    # Retrato Derecho (Rival / Jefe)
-    art2 = _rounded_image(_load_creature_art(u2.species["id"], (210, 210)), 20)
-    img.paste(art2, (W - 246, 36), art2)
-    d.rounded_rectangle((W - 248, 34, W - 34, 248), radius=22, outline=(*c2, 240), width=3)
-
-    # Datos Rival
-    rx = 520
-    d.text((rx, 42), side2.owner_name.upper()[:18], font=_font(16, bold=True), fill=(*c2, 255))
-    d.text((rx, 66), f"{u2.short_name.upper()[:14]}", font=_font(25, bold=True), fill=(255, 255, 255, 255))
-    d.text((rx, 99), f"NV.{u2.pet['level']} · {el2['name'].upper()}", font=_font(15, bold=True), fill=(255, 215, 75, 255))
-    _draw_stars(d, rx + 130, 100, u2.stars, MAX_STARS, size=14, gap=3)
-
-    # Barra HP Rival
-    hp_ratio2 = max(0.0, min(1.0, u2.hp / max(1, u2.max_hp)))
-    bar_col2 = _hp_bar_color(hp_ratio2)
-    _draw_bar(d, rx, 126, 175, 16, hp_ratio2, bar_col2)
-    if getattr(u2, 'shield', 0) > 0:
-        shield_w = int(175 * min(1.0, u2.shield))
-        d.rounded_rectangle((rx, 126, rx + shield_w, 142), radius=8, outline=(90, 230, 255, 240), width=2)
-    pct2_txt = f"{int(hp_ratio2 * 100)}%"
-    d.text((rx, 148), f"❤️ {u2.hp}/{u2.max_hp} HP ({pct2_txt})", font=_font(14, bold=True), fill=(215, 230, 248, 255))
-    d.text((rx, 168), f"⚔️ {int(u2.base_atk * u2.atk_mult)} ATQ", font=_font(14, bold=True), fill=(255, 180, 95, 255))
-
-    # Pastillas de Estado Rival
-    pills2 = _get_status_pills(u2)
-    px = rx
-    for p_name, p_col in pills2[:3]:
-        pw = int(f_pill.getlength(p_name)) + 12
-        d.rounded_rectangle((px, 192, px + pw, 210), radius=6, fill=(*p_col, 210), outline=(255, 255, 255, 160), width=1)
-        d.text((px + 6, 194), p_name, font=f_pill, fill=(15, 18, 25, 255))
-        px += pw + 6
-
-    # Indicadores de equipo 3v3 Rival
-    for idx, unit in enumerate(side2.units):
-        ox = rx + idx * 42
-        oy = 218
-        if unit.alive:
-            u_col = ELEMENT_COLORS.get(unit.species["element"], c2)
-            d.ellipse((ox, oy, ox + 28, oy + 28), fill=(*u_col, 230), outline=(255, 255, 255, 220), width=2)
-            d.ellipse((ox + 5, oy + 4, ox + 14, oy + 12), fill=(255, 255, 255, 200))
-        else:
-            d.ellipse((ox, oy, ox + 28, oy + 28), fill=(40, 18, 22, 230), outline=(140, 35, 45, 190), width=2)
-            d.line([(ox + 7, oy + 7), (ox + 21, oy + 21)], fill=(230, 65, 65, 240), width=2)
-            d.line([(ox + 21, oy + 7), (ox + 7, oy + 21)], fill=(230, 65, 65, 240), width=2)
-
-    # Emblema VS y Ventajas Elementales Centrales
-    d.line([(W // 2, 24), (W // 2, 260)], fill=(255, 215, 80, 90), width=2)
-    # Rombo central VS
-    cx = W // 2
-    cy = 135
-    d.polygon([(cx, cy - 42), (cx + 46, cy), (cx, cy + 42), (cx - 46, cy)], fill=(24, 28, 44, 245), outline=(255, 210, 65, 240), width=3)
-    d.text((cx - 21, cy - 17), "VS", font=_font(28, bold=True), fill=(255, 235, 110, 255))
-
-    # Banner de Ventaja Elemental en el centro
-    u1_beats_u2 = u2.species["element"] in el1.get("beats", [])
-    u2_beats_u1 = u1.species["element"] in el2.get("beats", [])
-    if u1_beats_u2:
-        d.rounded_rectangle((cx - 105, cy + 50, cx + 105, cy + 76), radius=8, fill=(45, 215, 115, 220), outline=(255, 255, 255, 200), width=1)
-        d.text((cx - 96, cy + 54), "⚡ VENTAJA JUGADOR (+25%)", font=_font(12, bold=True), fill=(12, 16, 24, 255))
-    elif u2_beats_u1:
-        d.rounded_rectangle((cx - 100, cy + 50, cx + 100, cy + 76), radius=8, fill=(255, 85, 75, 220), outline=(255, 255, 255, 200), width=1)
-        d.text((cx - 92, cy + 54), "⚡ VENTAJA RIVAL (+25%)", font=_font(12, bold=True), fill=(12, 16, 24, 255))
+    f_m = _font(14, weight="black")
+    if adv1 and not adv2:
+        txt, col, ic = f"VENTAJA ELEMENTAL · {_display(side1.owner_name, 'J1', 12)} · +25% DAÑO", GREEN, "up"
+    elif adv2 and not adv1:
+        txt, col, ic = f"VENTAJA ELEMENTAL · {_display(side2.owner_name, 'J2', 12)} · +25% DAÑO", GREEN, "up"
+    elif adv1 and adv2:
+        txt, col, ic = "CHOQUE ELEMENTAL DIRECTO", GOLD, "bolt"
     else:
-        d.rounded_rectangle((cx - 75, cy + 50, cx + 75, cy + 76), radius=8, fill=(35, 42, 64, 200), outline=(255, 255, 255, 50), width=1)
-        d.text((cx - 65, cy + 54), "⚔️ DUELO TÁCTICO", font=_font(12, bold=True), fill=(210, 220, 240, 255))
+        txt, col, ic = "DUELO TÁCTICO · SIN VENTAJAS", MUTED, "diamond"
+    mw = _tw(txt, f_m) + 56
+    mx0 = (W - mw) // 2
+    _rr(img, (mx0, by + 11, mx0 + mw, by + 47), 18, fill=(*col, 30), outline=(*col, 170), width=1)
+    _icon(img, ic, mx0 + 24, by + 29, 15, col)
+    _txt(d, mx0 + 40, by + 29, txt, f_m, col if col != MUTED else (200, 207, 228), valign="m")
 
-    # Barra inferior con Sinergias y Pasivas de ambos bandos
-    d.rounded_rectangle((28, 280, W - 28, 356), radius=14, fill=(22, 27, 42, 235), outline=(255, 255, 255, 45), width=1)
-    f_bp = _font(14, bold=False)
-    s1_pas = f"🐾 {u1.short_name} · {u1.passive.get('name', 'Sin pasiva')}: {u1.passive.get('desc', '')}"
-    s2_pas = f"🐾 {u2.short_name} · {u2.passive.get('name', 'Sin pasiva')}: {u2.passive.get('desc', '')}"
-    d.text((44, 292), _fit(s1_pas, f_bp, W - 100), font=f_bp, fill=(180, 235, 255, 255))
-    d.text((44, 320), _fit(s2_pas, f_bp, W - 100), font=f_bp, fill=(255, 205, 180, 255))
+    if mode_label:
+        _chip(img, d, W // 2 - _tw(_clean(mode_label).upper(), _font(10, weight="black")) // 2 - 12, 22,
+              _clean(mode_label).upper(), GOLD, (*GOLD, 26), _font(10, weight="black"), h=22, px=12, outline=(*GOLD, 100))
 
     fname = "battle_vs.jpg"
     return _to_discord_file(img, fname), f"attachment://{fname}"
@@ -505,72 +1002,94 @@ def render_battle_banner(side1, side2) -> tuple[discord.File, str]:
 # =====================================================================
 def render_encounter_banner(sp: dict, wild_level: int, hp: int, atk: int, catch_chance: float) -> tuple[discord.File, str]:
     W, H = 960, 420
-    img = Image.new("RGBA", (W, H), (14, 18, 28, 255))
     el = ELEMENTS[sp["element"]]
     rar = RARITIES[sp["rarity"]]
     el_col = ELEMENT_COLORS.get(sp["element"], (255, 140, 40))
     rar_col = _int_to_rgb(rar["color"])
 
-    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow)
-    gd.ellipse((30, 40, 450, 380), fill=(*el_col, 80))
-    gd.ellipse((500, 30, 930, 390), fill=(*rar_col, 50))
-    glow = glow.filter(ImageFilter.GaussianBlur(50))
-    img = Image.alpha_composite(img, glow)
-
+    img = _canvas(W, H, [(190, 220, 400, 330, el_col, 95), (760, 200, 360, 320, rar_col, 55)])
     d = ImageDraw.Draw(img, "RGBA")
-    d.rounded_rectangle((10, 10, W - 10, H - 10), radius=22, fill=(18, 22, 34, 215), outline=(*el_col, 200), width=3)
+    card = (10, 10, W - 10, H - 10)
+    _frame(img, card, 28, el_col, rar_col)
+    _holo(img, card, 28, RARITY_HOLO.get(sp["rarity"], 8))
 
-    # Header
-    d.rounded_rectangle((26, 20, W - 26, 70), radius=14, fill=(26, 32, 48, 235), outline=(255, 255, 255, 40), width=1)
-    d.text((44, 30), "🌿 ¡CRIATURA SALVAJE DETECTADA!", font=_font(22, bold=True), fill=(255, 255, 255, 255))
-    d.text((W - 390, 32), "ZONA SALVAJE · HUELLAS FRESCAS", font=_font(18, bold=True), fill=(*el_col, 255))
+    # Cabecera
+    _rr(img, (26, 24, W - 26, 70), 16, fill=(*PANEL_HI, 245), outline=(255, 255, 255, 26), width=1)
+    _icon(img, "paw", 54, 47, 24, el_col)
+    _txt(d, 76, 47, "ENCUENTRO SALVAJE", _font(21, weight="black"), TEXT, valign="m")
+    _chip(img, d, W - 42, 35, "ZONA SALVAJE · HUELLAS FRESCAS", el_col, (*el_col, 30), _font(11, weight="black"), h=24, px=12, outline=(*el_col, 130), align="r")
 
-    # Retrato de la criatura
-    art = _rounded_image(_load_creature_art(sp["id"], (270, 270)), 22)
-    img.paste(art, (36, 88), art)
-    d.rounded_rectangle((34, 86, 308, 360), radius=24, outline=(*rar_col, 240), width=3)
+    # Retrato
+    a_box = (38, 88, 318, 368)
+    _halo(img, a_box, rar_col, blur=18, alpha=125, r=24)
+    _art_tile(img, sp["id"], a_box, 24, border=_grad((280, 280), _lighten(rar_col, 0.3), rar_col, "d"), border_w=3)
+    _holo(img, a_box, 24, int(RARITY_HOLO.get(sp["rarity"], 8) * 1.5))
+    _chip(img, d, 52, 100, f"#{sp['num']:02d}", INK, (*el_col, 240), _font(12, weight="black"), h=24, px=10)
 
-    # Info derecha
-    rx = 335
-    d.text((rx, 90), sp["name"].upper(), font=_font(34, bold=True), fill=(255, 255, 255, 255))
-    d.text((rx + 340, 98), f"NV. {wild_level}", font=_font(24, bold=True), fill=(255, 215, 75, 255))
+    rx, rr_ = 346, W - 38
+    rw = rr_ - rx
+    f_n = _font(36, weight="black")
+    _txt(d, rx, 86, _fit(_display(sp["name"], "TROBIMON", 18), f_n, rw - 130), f_n, TEXT, shadow=True)
+    _chip(img, d, rr_, 92, f"NV. {wild_level}", GOLD, (*GOLD, 34), _font(16, weight="black"), h=34, px=15, outline=(*GOLD, 150), align="r")
 
-    # Badges de rareza y elemento
-    d.rounded_rectangle((rx, 140, rx + 140, 172), radius=10, fill=(*rar_col, 210))
-    d.text((rx + 14, 145), rar["name"].upper(), font=_font(14, bold=True), fill=(15, 18, 25, 255))
+    cx_ = rx
+    cx_ += _chip(img, d, cx_, 138, rar["name"].upper(), INK, (*rar_col, 245), _font(12, weight="black"), h=26, px=12, icon="diamond") + 8
+    cx_ += _chip(img, d, cx_, 138, el["name"].upper(), INK, (*el_col, 240), _font(12, weight="black"), h=26, px=12, icon="diamond") + 8
+    _chip(img, d, cx_, 138, f"ETAPA {sp.get('stage', 1)}", MUTED, (*PANEL, 255), _font(12, weight="bold"), h=26, px=12, outline=(255, 255, 255, 30))
 
-    d.rounded_rectangle((rx + 155, 140, rx + 295, 172), radius=10, fill=(*el_col, 210))
-    d.text((rx + 169, 145), el["name"].upper(), font=_font(14, bold=True), fill=(15, 18, 25, 255))
-
-    # Barra de Dificultad de Captura
-    d.text((rx, 192), f"TASA BASE DE CAPTURA: {int(catch_chance * 100)}%", font=_font(15, bold=True), fill=(210, 225, 245, 255))
-    _draw_bar(d, rx, 216, 570, 18, catch_chance, (65, 230, 125) if catch_chance >= 0.50 else (255, 175, 50))
+    # Tasa de captura
+    pct = int(round(catch_chance * 100))
+    cc = GREEN if catch_chance >= 0.5 else (255, 175, 50)
+    _txt(d, rx, 182, "PROBABILIDAD BASE DE CAPTURA", _font(11, weight="bold"), MUTED)
+    _txt(d, rr_, 178, f"{pct}%", _font(20, weight="black"), cc, align="r")
+    _bar(img, (rx, 200, rr_, 216), catch_chance, _lighten(cc, 0.4), cc, ticks=True)
 
     # Estadísticas
-    d.rounded_rectangle((rx, 250, rx + 270, 310), radius=12, fill=(24, 29, 44, 230), outline=(255, 255, 255, 30), width=1)
-    d.text((rx + 18, 258), "SALUD ESTIMADA", font=_font(12, bold=False), fill=(160, 175, 200, 255))
-    d.text((rx + 18, 276), f"❤️ {hp} HP", font=_font(20, bold=True), fill=(105, 245, 150, 255))
+    bw = (rw - 12) // 2
+    for i, (lab, val, icon, col) in enumerate([("SALUD ESTIMADA", f"{hp} HP", "heart", GREEN), ("FUERZA ESTIMADA", f"{atk} ATQ", "sword", (255, 160, 70))]):
+        bx = rx + i * (bw + 12)
+        _panel(img, (bx, 232, bx + bw, 292), r=14, accent=col)
+        _icon(img, icon, bx + 30, 262, 24, col)
+        _txt(d, bx + 54, 244, lab, _font(10, weight="bold"), MUTED)
+        _txt(d, bx + 54, 258, val, _font(22, weight="black"), TEXT)
 
-    d.rounded_rectangle((rx + 290, 250, rx + 560, 310), radius=12, fill=(24, 29, 44, 230), outline=(255, 255, 255, 30), width=1)
-    d.text((rx + 308, 258), "FUERZA ESTIMADA", font=_font(12, bold=False), fill=(160, 175, 200, 255))
-    d.text((rx + 308, 276), f"⚔️ {atk} ATQ", font=_font(20, bold=True), fill=(255, 175, 95, 255))
-
-    # Descripción y Pasiva
+    # Descripción + pasiva
     pas = sp.get("passive", {})
-    pas_txt = f"Pasiva de especie: {pas.get('name', 'Ninguna')} — {pas.get('desc', '')}"
-    d.rounded_rectangle((rx, 324, W - 36, 396), radius=12, fill=(20, 24, 36, 230), outline=(255, 255, 255, 35), width=1)
-    f_sm = _font(13, bold=False)
-    d.text((rx + 14, 332), _fit(f"*{sp['desc']}*", f_sm, W - rx - 64), font=f_sm, fill=(215, 225, 245, 255))
-    d.text((rx + 14, 362), _fit(pas_txt, f_sm, W - rx - 64), font=f_sm, fill=(255, 215, 75, 255))
+    _panel(img, (rx, 304, rr_, 368), r=14)
+    f_s = _font(12)
+    for li, line in enumerate(_wrap(sp["desc"], f_s, rw - 28, 2)):
+        _txt(d, rx + 14, 313 + li * 15, line, f_s, (205, 212, 232))
+    pas_line = f"PASIVA · {pas.get('name', 'Ninguna')}".upper()
+    _icon(img, "diamond", rx + 20, 353, 11, GOLD)
+    _txt(d, rx + 32, 353, _fit(pas_line, _font(12, weight="black"), rw - 50), _font(12, weight="black"), GOLD, valign="m")
+
+    _txt(d, W // 2, H - 26, "Elige un orbe para intentar la captura", _font(11, weight="medium"), DIM, align="c", valign="m")
 
     fname = f"wild_{sp['id']}.jpg"
     return _to_discord_file(img, fname), f"attachment://{fname}"
 
 
 # =====================================================================
-# 4. TARJETA GRÁFICA DE PERFIL (/perfil)
+# 5. TARJETA DE PERFIL · GAMER ID (/perfil)
 # =====================================================================
+def _rank_for(level: int) -> tuple[str, tuple[int, int, int]]:
+    for lim, name, col in ((5, "NOVATO", (150, 160, 185)), (10, "AVENTURERO", (95, 215, 140)),
+                           (20, "VETERANO", (90, 175, 255)), (35, "ÉLITE", (185, 120, 255))):
+        if level < lim:
+            return name, col
+    return "LEYENDA", (255, 195, 70)
+
+
+def _avatar_image(avatar_bytes: Optional[bytes], size: int) -> Optional[Image.Image]:
+    if not avatar_bytes:
+        return None
+    try:
+        im = Image.open(io.BytesIO(avatar_bytes)).convert("RGBA")
+        return im.resize((size, size), Image.Resampling.LANCZOS)
+    except Exception:
+        return None
+
+
 def render_profile_card(
     display_name: str,
     title_str: str,
@@ -588,121 +1107,173 @@ def render_profile_card(
     tower_floor: int,
     color_int: int,
     active_pet: Optional[dict],
+    avatar_bytes: Optional[bytes] = None,
+    orbs: int = 0,
 ) -> tuple[discord.File, str]:
-    W, H = 960, 400
+    W, H = 1000, 440
     accent = _int_to_rgb(color_int)
-    img = Image.new("RGBA", (W, H), (14, 17, 26, 255))
+    rank_name, rank_col = _rank_for(level)
 
-    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow)
-    gd.ellipse((-50, -40, 520, 420), fill=(*accent, 85))
-    gd.ellipse((560, 20, 980, 400), fill=(*accent, 65))
-    glow = glow.filter(ImageFilter.GaussianBlur(50))
-    img = Image.alpha_composite(img, glow)
-
+    img = _canvas(W, H, [(150, 150, 380, 340, accent, 90), (860, 300, 330, 300, accent, 50)])
     d = ImageDraw.Draw(img, "RGBA")
-    d.rounded_rectangle((10, 10, W - 10, H - 10), radius=24, fill=(20, 24, 36, 220), outline=(*accent, 230), width=3)
+    card = (10, 10, W - 10, H - 10)
+    _frame(img, card, 28, accent, _mix(accent, (150, 110, 255), 0.5))
 
-    # Nombre, Título y Nivel
-    d.text((38, 28), display_name.upper()[:22], font=_font(34, bold=True), fill=(255, 255, 255, 255))
-    d.rounded_rectangle((38, 74, 310, 104), radius=10, fill=(*accent, 45), outline=(*accent, 200), width=1)
-    d.text((50, 78), f"TÍTULO: {title_str.upper()[:22]}", font=_font(15, bold=True), fill=(*accent, 255))
-
-    d.rounded_rectangle((325, 74, 590, 104), radius=10, fill=(30, 36, 54, 240))
-    d.text((340, 78), f"NIVEL {level}   •   {xp}/{xp_need} XP", font=_font(15, bold=True), fill=(120, 225, 255, 255))
-    _draw_bar(d, 38, 116, 552, 16, xp / max(1, xp_need), accent)
-
-    clean_bio = (bio_str or "Sin biografía personalizada (/personalizar bio)").replace("*", "")
-    d.text((38, 142), clean_bio[:68], font=_font(16, bold=False), fill=(185, 195, 220, 255))
-
-    # 6 Cajas de Estadísticas
-    tiles = [
-        ("MONEDAS", f"{coins:,}".replace(",", "."), (255, 210, 70)),
-        ("RANKING RIQUEZA", f"PUESTO #{rank}", (110, 215, 255)),
-        ("RACHA DIARIA", f"{streak} DÍAS", (255, 130, 65)),
-        ("TROBIDEX", f"{dex_count} / {total_dex}", (85, 235, 145)),
-        ("TORRE CAMPEONES", f"PISO {tower_floor}", (205, 130, 255)),
-        ("LOGROS", f"{n_ach} / {total_ach}", (255, 195, 95)),
-    ]
-    for i, (t_label, t_val, t_col) in enumerate(tiles):
-        col_i = i % 3
-        row_i = i // 3
-        tx = 38 + col_i * 188
-        ty = 182 + row_i * 92
-        d.rounded_rectangle((tx, ty, tx + 176, ty + 78), radius=14, fill=(26, 32, 48, 240), outline=(*t_col, 120), width=2)
-        d.text((tx + 14, ty + 12), t_label, font=_font(13, bold=True), fill=(165, 175, 200, 255))
-        d.text((tx + 14, ty + 36), t_val, font=_font(21, bold=True), fill=(*t_col, 255))
-
-    # Panel Derecho: Compañero Trobimon Activo
-    px, py = 626, 30
-    d.rounded_rectangle((px, py, W - 30, H - 30), radius=20, fill=(24, 29, 44, 240), outline=(*accent, 190), width=2)
-    d.text((px + 22, py + 14), "COMPAÑERO LÍDER", font=_font(16, bold=True), fill=(*accent, 255))
-
-    if active_pet and active_pet["species_id"] in CREATURES:
-        sp = CREATURES[active_pet["species_id"]]
-        art = _rounded_image(_load_creature_art(sp["id"], (210, 210)), 18)
-        img.paste(art, (px + 47, py + 46), art)
-        d.rounded_rectangle((px + 45, py + 44, px + 259, py + 258), radius=20, outline=(*accent, 210), width=2)
-        p_name = (active_pet.get("nickname") or sp["name"]).upper()[:16]
-        stars = int(active_pet.get("stars") or 0)
-        d.text((px + 24, py + 270), f"{p_name} (NV.{active_pet['level']})", font=_font(19, bold=True), fill=(255, 255, 255, 255))
-        _draw_stars(d, px + 24, py + 300, stars, MAX_STARS, size=18, gap=4)
-        d.text((px + 170, py + 298), f"{pet_power(active_pet)} CP", font=_font(16, bold=True), fill=(255, 215, 70, 255))
+    # ------ Columna izquierda: identidad
+    cx, cy, rad = 132, 118, 62
+    _halo(img, (cx - rad, cy - rad, cx + rad, cy + rad), accent, blur=16, alpha=170, r=rad)
+    _ell(img, (cx - rad - 8, cy - rad - 8, cx + rad + 8, cy + rad + 8), fill=_grad((2 * rad + 16, 2 * rad + 16), _lighten(accent, 0.35), accent, "d"))
+    _ell(img, (cx - rad - 3, cy - rad - 3, cx + rad + 3, cy + rad + 3), fill=(18, 19, 26))
+    av = _avatar_image(avatar_bytes, rad * 2)
+    if av is not None:
+        _ell(img, (cx - rad, cy - rad, cx + rad, cy + rad), fill=av)
     else:
-        d.text((px + 45, py + 160), "SIN TROBIMON\nUsa /cazar", font=_font(22, bold=True), fill=(120, 130, 155, 255))
+        _ell(img, (cx - rad, cy - rad, cx + rad, cy + rad), fill=_grad((rad * 2, rad * 2), _darken(accent, 0.2), _darken(accent, 0.6), "d"))
+        ini = (_clean(display_name)[:1] or "?").upper()
+        _txt(d, cx, cy, ini, _font(60, weight="black"), TEXT, align="c", valign="m")
+    # Insignia de nivel
+    bx, by = cx + 46, cy + 46
+    _ell(img, (bx - 25, by - 25, bx + 25, by + 25), fill=(18, 19, 26), outline=accent, width=3)
+    _txt(d, bx, by - 6, "NV", _font(9, weight="bold"), MUTED, align="c", valign="m")
+    _txt(d, bx, by + 6, str(level), _font(17 if level < 100 else 13, weight="black"), TEXT, align="c", valign="m")
+
+    f_name = _font(28, weight="black")
+    _txt(d, 40, 200, _fit(_display(display_name, "ENTRENADOR", 22), f_name, 262), f_name, TEXT, shadow=True)
+    _chip(img, d, 40, 240, rank_name, INK, (*rank_col, 245), _font(11, weight="black"), h=24, px=12, icon="crown")
+    _chip(img, d, 40, 270, _clean(title_str, 22) or "Sin título", accent, (*accent, 34), _font(11, weight="bold"), h=24, px=12, outline=(*accent, 120))
+
+    # Medallas de prestigio
+    _txt(d, 40, 308, "INSIGNIAS", _font(10, weight="black"), MUTED)
+    medals = [
+        ("book", dex_count >= max(1, total_dex // 2), "Coleccionista", (85, 235, 145)),
+        ("tower", tower_floor >= 10, "Escalador", (205, 130, 255)),
+        ("flame", streak >= 7, "Constante", (255, 130, 65)),
+        ("trophy", rank <= 3, "Magnate", GOLD),
+        ("medal", n_ach >= max(1, total_ach // 2), "Logrador", (95, 200, 255)),
+    ]
+    for i, (ic, on, _lab, mc) in enumerate(medals):
+        mx = 40 + i * 54
+        my = 326
+        if on:
+            _halo(img, (mx, my, mx + 44, my + 44), mc, blur=9, alpha=120, r=22)
+            _ell(img, (mx, my, mx + 44, my + 44), fill=(*_darken(mc, 0.72), 255), outline=mc, width=2)
+            _icon(img, ic, mx + 22, my + 22, 22, mc)
+        else:
+            _ell(img, (mx, my, mx + 44, my + 44), fill=(26, 28, 38), outline=(255, 255, 255, 26), width=1)
+            _icon(img, ic, mx + 22, my + 22, 20, (70, 76, 98))
+    _txt(d, 40, 384, f"{sum(1 for m in medals if m[1])}/5 desbloqueadas", _font(11), DIM)
+
+    # ------ Zona central: XP + bio + stats
+    gx0, gx1 = 322, 706
+    _txt(d, gx0, 36, "NEXUS · GAMER ID", _font(11, weight="black"), accent)
+    _txt(d, gx1, 36, f"Riqueza #{rank}", _font(11, weight="bold"), MUTED, align="r")
+
+    pct = max(0.0, min(1.0, xp / max(1, xp_need)))
+    _txt(d, gx0, 58, f"NIVEL {level}", _font(20, weight="black"), TEXT)
+    _txt(d, gx1, 62, f"{xp:,} / {xp_need:,} XP".replace(",", "."), _font(13, weight="bold"), (200, 207, 228), align="r")
+    _bar(img, (gx0, 90, gx1, 110), pct, _lighten(accent, 0.45), accent, pattern=True)
+    _txt(d, gx0 + 12, 100, f"{int(pct * 100)}%", _font(10, weight="black"), INK if pct > 0.08 else TEXT, valign="m")
+    _txt(d, gx1, 122, f"{max(0, xp_need - xp):,} XP para el nivel {level + 1}".replace(",", "."), _font(10, weight="medium"), DIM, align="r")
+
+    bio = _clean((bio_str or "").replace("*", ""), 120) or "Sin biografía personalizada · usa /personalizar bio"
+    _rr(img, (gx0, 142, gx0 + 3, 178), 1, fill=accent)
+    for li, line in enumerate(_wrap(bio, _font(13, weight="medium"), gx1 - gx0 - 16, 2)):
+        _txt(d, gx0 + 14, 146 + li * 18, line, _font(13, weight="medium"), (190, 198, 220) if bio_str else DIM)
+
+    tiles = [
+        ("BALANCE", f"{coins:,}".replace(",", "."), f"Puesto #{rank}", "coin", GOLD),
+        ("ORBES", f"{orbs:,}".replace(",", "."), "para capturar", "orb", (255, 95, 95)),
+        ("TROBIMONS", f"{dex_count}/{total_dex}", f"{int(dex_count * 100 / max(1, total_dex))}% capturado", "paw", (85, 235, 145)),
+        ("RACHA", f"{streak} días", "recompensa diaria", "flame", (255, 130, 65)),
+        ("TORRE", f"Piso {tower_floor}", "mejor marca", "tower", (205, 130, 255)),
+        ("LOGROS", f"{n_ach}/{total_ach}", f"{int(n_ach * 100 / max(1, total_ach))}% completado", "medal", (95, 200, 255)),
+    ]
+    tw_, th_, gap = 120, 92, 12
+    for i, (lab, val, sub, ic, col) in enumerate(tiles):
+        tx = gx0 + (i % 3) * (tw_ + gap)
+        ty = 196 + (i // 3) * (th_ + gap)
+        _panel(img, (tx, ty, tx + tw_, ty + th_), r=16, accent=col)
+        _ell(img, (tx + 10, ty + 10, tx + 36, ty + 36), fill=(*_darken(col, 0.75), 255))
+        _icon(img, ic, tx + 23, ty + 23, 15, col)
+        _txt(d, tx + 44, ty + 23, lab, _font(10, weight="black"), MUTED, valign="m")
+        f_v = _font(20, weight="black")
+        _txt(d, tx + 12, ty + 44, _fit(val, f_v, tw_ - 20), f_v, TEXT)
+        _txt(d, tx + 12, ty + 71, _fit(sub, _font(10), tw_ - 20), _font(10), DIM)
+
+    # ------ Panel derecho: compañero
+    px0, py0, px1, py1 = 726, 26, W - 28, H - 26
+    _panel(img, (px0, py0, px1, py1), r=22, accent=accent, fill=(24, 26, 38, 242))
+    _txt(d, px0 + 20, py0 + 18, "COMPAÑERO LÍDER", _font(11, weight="black"), accent)
+    if active_pet and active_pet.get("species_id") in CREATURES:
+        sp = CREATURES[active_pet["species_id"]]
+        rar_col = _int_to_rgb(RARITIES[sp["rarity"]]["color"])
+        stars = int(active_pet.get("stars") or 0)
+        a_sz = 214
+        ax = px0 + ((px1 - px0) - a_sz) // 2
+        a_box = (ax, py0 + 44, ax + a_sz, py0 + 44 + a_sz)
+        _halo(img, a_box, rar_col, blur=16, alpha=125, r=22)
+        _art_tile(img, sp["id"], a_box, 22, border=_grad((a_sz, a_sz), _lighten(rar_col, 0.3), rar_col, "d"), border_w=3)
+        _holo(img, a_box, 22, int(RARITY_HOLO.get(sp["rarity"], 8) * 1.5))
+        pname = _display(active_pet.get("nickname") or sp["name"], "TROBIMON", 16)
+        f_pn = _font(18, weight="black")
+        mid = (px0 + px1) // 2
+        _txt(d, mid, py0 + 276, _fit(pname, f_pn, px1 - px0 - 30), f_pn, TEXT, align="c")
+        sw = MAX_STARS * 19 - 4
+        _stars(img, mid - sw // 2, py0 + 302, stars, MAX_STARS, size=15, gap=4)
+        x_ = px0 + 20
+        x_ += _chip(img, d, x_, py0 + 330, f"NV. {active_pet['level']}", TEXT, (255, 255, 255, 28), _font(11, weight="black"), h=24, px=11) + 6
+        _chip(img, d, px1 - 20, py0 + 330, f"{pet_power(active_pet)} CP", GOLD, (*GOLD, 32), _font(11, weight="black"), h=24, px=11, icon="bolt", outline=(*GOLD, 120), align="r")
+    else:
+        _icon(img, "paw", (px0 + px1) // 2, py0 + 150, 64, (60, 66, 88))
+        _txt(d, (px0 + px1) // 2, py0 + 220, "SIN TROBIMON", _font(18, weight="black"), MUTED, align="c")
+        _txt(d, (px0 + px1) // 2, py0 + 246, "Usa /cazar para empezar", _font(12), DIM, align="c")
 
     fname = "profile_card.jpg"
     return _to_discord_file(img, fname), f"attachment://{fname}"
 
 
 # =====================================================================
-# 6. TARJETA DE BIENVENIDA A NUEVOS MIEMBROS (on_message new_member)
+# 6. TARJETA DE BIENVENIDA (nuevos miembros)
 # =====================================================================
 def render_welcome_card(member_name: str, member_count: int, inviter_name: Optional[str] = None) -> tuple[discord.File, str]:
-    W, H = 960, 320
-    img = Image.new("RGBA", (W, H), (13, 16, 25, 255))
+    W, H = 960, 340
+    accent = (255, 130, 30)
+    violet = (140, 90, 255)
 
-    accent = (255, 130, 30)   # Naranja valenciano trobia
-    gold = (255, 215, 75)
-
-    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow)
-    gd.ellipse((-80, -60, 420, 340), fill=(*accent, 95))
-    gd.ellipse((580, -40, 1040, 360), fill=(130, 80, 255, 70))
-    glow = glow.filter(ImageFilter.GaussianBlur(50))
-    img = Image.alpha_composite(img, glow)
-
+    img = _canvas(W, H, [(150, 140, 380, 320, accent, 100), (820, 100, 400, 300, violet, 75)])
     d = ImageDraw.Draw(img, "RGBA")
-    d.rounded_rectangle((12, 12, W - 12, H - 12), radius=24, fill=(18, 22, 34, 215), outline=(*accent, 210), width=3)
+    card = (10, 10, W - 10, H - 10)
+    _frame(img, card, 28, accent, violet)
+    _holo(img, card, 28, 16)
 
-    # Emblema izquierdo (arte de Tarongín como mascota oficial de bienvenida)
-    art = _rounded_image(_load_creature_art("tarongin", (220, 220)), 24)
-    img.paste(art, (42, 50), art)
-    d.rounded_rectangle((40, 48, 264, 272), radius=26, outline=(*gold, 220), width=3)
+    a_box = (40, 44, 270, 274)
+    _halo(img, a_box, accent, blur=18, alpha=130, r=24)
+    _art_tile(img, "tarongin", a_box, 24, border=_grad((230, 230), _lighten(accent, 0.3), GOLD, "d"), border_w=3)
 
-    # Textos derecha
-    rx = 295
-    d.rounded_rectangle((rx, 42, rx + 260, 74), radius=10, fill=(*accent, 220))
-    d.text((rx + 16, 48), "BIENVENIDO/A A TROBIA", font=_font(16, bold=True), fill=(15, 18, 25, 255))
-
-    d.text((rx, 88), _fit(member_name.upper(), _font(38, bold=True), W - rx - 45), font=_font(38, bold=True), fill=(255, 255, 255, 255))
-    sub = f"MIEMBRO #{member_count} DE LA COMUNIDAD"
+    rx = 302
+    _chip(img, d, rx, 42, "BIENVENIDO/A A NEXUS", INK, (*accent, 245), _font(12, weight="black"), h=28, px=14, icon="star")
+    f_n = _font(42, weight="black")
+    _txt(d, rx, 82, _fit(_display(member_name, "NUEVO MIEMBRO", 24), f_n, W - rx - 40), f_n, TEXT, shadow=True)
+    sub = f"Miembro #{member_count} de la comunidad"
     if inviter_name:
-        sub += f"  •  INVITADO POR {inviter_name.upper()[:18]}"
-    d.text((rx, 142), _fit(sub, _font(17, bold=True), W - rx - 45), font=_font(17, bold=True), fill=(*gold, 255))
+        sub += f"  ·  Invitado por {_clean(inviter_name, 18)}"
+    _txt(d, rx, 140, _fit(sub, _font(15, weight="semibold"), W - rx - 40), _font(15, weight="semibold"), GOLD)
 
-    # 3 pasos rápidos en cajas limpias
     steps = [
-        ("1. ROLES", "Elige juegos y zona", (80, 200, 255)),
-        ("2. PRESENTATE", "Saluda en la comunidad", (110, 235, 145)),
-        ("3. /CAZAR", "Captura tu 1er Trobimon", (255, 165, 60)),
+        ("1", "ROLES", "Elige juegos y zona", (90, 205, 255), "diamond"),
+        ("2", "PRESÉNTATE", "Saluda a la comunidad", (110, 235, 150), "heart"),
+        ("3", "/CAZAR", "Captura tu 1er Trobimon", (255, 165, 60), "paw"),
     ]
-    for i, (st_t, st_d, st_c) in enumerate(steps):
-        sx = rx + i * 210
-        sy = 188
-        d.rounded_rectangle((sx, sy, sx + 196, sy + 84), radius=14, fill=(26, 32, 48, 235), outline=(*st_c, 160), width=2)
-        d.text((sx + 14, sy + 14), st_t, font=_font(16, bold=True), fill=(*st_c, 255))
-        d.text((sx + 14, sy + 42), st_d, font=_font(14, bold=False), fill=(215, 225, 242, 255))
+    sw_ = (W - rx - 40 - 24) // 3
+    for i, (num, t, desc, col, ic) in enumerate(steps):
+        sx = rx + i * (sw_ + 12)
+        sy = 184
+        _panel(img, (sx, sy, sx + sw_, sy + 92), r=16, accent=col)
+        _ell(img, (sx + 14, sy + 14, sx + 42, sy + 42), fill=(*col, 240))
+        _txt(d, sx + 28, sy + 28, num, _font(15, weight="black"), INK, align="c", valign="m")
+        _icon(img, ic, sx + sw_ - 26, sy + 28, 18, col)
+        _txt(d, sx + 14, sy + 52, t, _font(14, weight="black"), col)
+        _txt(d, sx + 14, sy + 70, _fit(desc, _font(11), sw_ - 24), _font(11), (205, 212, 232))
 
     fname = "welcome_trobia.jpg"
     return _to_discord_file(img, fname), f"attachment://{fname}"
