@@ -30,6 +30,13 @@ BUMP_ROLE_ID = _env_id("BUMP_ROLE_ID", 1574142259274850394)
 # Canal privado donde el bot publica errores y arranques (vacío = solo log de consola).
 ERROR_LOG_CHANNEL_ID = _env_id("ERROR_LOG_CHANNEL_ID")
 
+# Canal de registro de seguridad (anti-raid, spam). Si no se pone, se usa ERROR_LOG_CHANNEL_ID.
+MOD_LOG_CHANNEL_ID = _env_id("MOD_LOG_CHANNEL_ID")
+# Canal por defecto de anuncios y eventos (si no, se usa el canal donde se ejecuta el comando).
+ANNOUNCE_CHANNEL_ID = _env_id("ANNOUNCE_CHANNEL_ID")
+# Recibir el evento de entrada de miembros (requiere activar "Server Members Intent" en el portal de Discord).
+ENABLE_MEMBERS_INTENT = os.getenv("ENABLE_MEMBERS_INTENT", "0") == "1"
+
 # Copias de seguridad de la BD en un canal privado de Discord (vacío = desactivado).
 # Ponlo SOLO en Render: si lo usas también en local, ambos se pisarían las copias.
 BACKUP_CHANNEL_ID = int(os.getenv("BACKUP_CHANNEL_ID", "0") or 0)

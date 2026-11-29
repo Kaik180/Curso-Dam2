@@ -517,6 +517,35 @@ def _icon(img, name, cx, cy, s, col):
         _poly(img, P([(0, -1), (0.2, -0.2), (1, 0), (0.2, 0.2), (0, 1), (-0.2, 0.2), (-1, 0), (-0.2, -0.2)]), fill=col)
     elif name == "diamond":
         _poly(img, P([(0, -1), (0.8, 0), (0, 1), (-0.8, 0)]), fill=col)
+    elif name == "clock":
+        w = max(2, int(s * 0.12))
+        _ell(img, (cx - r, cy - r, cx + r, cy + r), outline=col, width=w)
+        _line(img, (cx, cy), (cx, cy - 0.58 * r), col, w)
+        _line(img, (cx, cy), (cx + 0.42 * r, cy + 0.2 * r), col, w)
+    elif name == "bell":
+        _poly(img, P([(-0.18, -0.98), (0.18, -0.98), (0.2, -0.72), (0.62, -0.2), (0.7, 0.5), (0.92, 0.66),
+                      (-0.92, 0.66), (-0.7, 0.5), (-0.62, -0.2), (-0.2, -0.72)]), fill=col)
+        _ell(img, (cx - 0.24 * r, cy + 0.6 * r, cx + 0.24 * r, cy + 1.0 * r), fill=_darken(col, 0.2))
+    elif name == "megaphone":
+        _poly(img, P([(-0.95, -0.28), (-0.35, -0.28), (0.7, -0.88), (0.7, 0.88), (-0.35, 0.28), (-0.95, 0.28)]), fill=col)
+        _poly(img, P([(-0.6, 0.28), (-0.25, 0.28), (-0.1, 0.95), (-0.45, 0.95)]), fill=_darken(col, 0.25))
+        _poly(img, P([(0.8, -0.35), (1.0, -0.35), (1.0, 0.35), (0.8, 0.35)]), fill=_lighten(col, 0.3))
+    elif name == "warn":
+        _poly(img, P([(0, -0.95), (1.0, 0.8), (-1.0, 0.8)]), fill=col)
+        _poly(img, P([(-0.09, -0.4), (0.09, -0.4), (0.07, 0.22), (-0.07, 0.22)]), fill=(255, 255, 255, 240))
+        _ell(img, (cx - 0.1 * r, cy + 0.36 * r, cx + 0.1 * r, cy + 0.56 * r), fill=(255, 255, 255, 240))
+    elif name == "gift":
+        _rr(img, (cx - 0.85 * r, cy - 0.15 * r, cx + 0.85 * r, cy + 0.95 * r), max(2, int(s * 0.1)), fill=col)
+        _rr(img, (cx - r, cy - 0.5 * r, cx + r, cy - 0.05 * r), max(2, int(s * 0.1)), fill=_lighten(col, 0.2))
+        _poly(img, P([(-0.1, -0.5), (0.1, -0.5), (0.1, 0.95), (-0.1, 0.95)]), fill=_darken(col, 0.45))
+        _ell(img, (cx - 0.55 * r, cy - 0.98 * r, cx - 0.02 * r, cy - 0.5 * r), outline=_lighten(col, 0.3), width=max(2, int(s * 0.1)))
+        _ell(img, (cx + 0.02 * r, cy - 0.98 * r, cx + 0.55 * r, cy - 0.5 * r), outline=_lighten(col, 0.3), width=max(2, int(s * 0.1)))
+    elif name == "gear":
+        for k in range(8):
+            a = k * 45
+            _poly(img, P(_rot([(-0.16, -1.0), (0.16, -1.0), (0.16, -0.6), (-0.16, -0.6)], a)), fill=col)
+        _ell(img, (cx - 0.72 * r, cy - 0.72 * r, cx + 0.72 * r, cy + 0.72 * r), fill=col)
+        _ell(img, (cx - 0.3 * r, cy - 0.3 * r, cx + 0.3 * r, cy + 0.3 * r), fill=(24, 26, 38))
 
 
 def _stars(img, x, y, filled, total=MAX_STARS, size=20, gap=5) -> int:
@@ -1586,4 +1615,117 @@ def render_trade_banner(a_name: str, b_name: str, a_side: dict, b_side: dict) ->
     _poly(img, [(mx + 22, my + 12), (mx - 6, my + 12), (mx - 6, my + 22), (mx - 24, my + 6), (mx - 6, my - 8),
                 (mx - 6, my + 2), (mx + 22, my + 2)], fill=_lighten(GOLD, 0.2))
     fname = "intercambio.jpg"
+    return _to_discord_file(img, fname), f"attachment://{fname}"
+
+
+# =====================================================================
+# 10. TARJETAS DE EVENTO Y ANUNCIO
+# =====================================================================
+_DIAS = ["LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES", "SÁBADO", "DOMINGO"]
+_MESES_UP = ["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"]
+
+ANNOUNCE_KINDS = {
+    "anuncio":       ("ANUNCIO", "megaphone", (255, 150, 40)),
+    "evento":        ("EVENTO", "sparkle", (150, 110, 255)),
+    "sorteo":        ("SORTEO", "gift", (255, 205, 80)),
+    "mantenimiento": ("MANTENIMIENTO", "gear", (90, 215, 255)),
+    "importante":    ("IMPORTANTE", "warn", (255, 90, 100)),
+}
+
+
+def render_event_card(title: str, when, description: str = "", place: str = "", host_name: str = "",
+                      accent: tuple = (150, 110, 255)) -> tuple[discord.File, str]:
+    """`when` = datetime con zona horaria (hora local del evento)."""
+    W = 960
+    f_t, f_d = _font(40, weight="black"), _font(17, weight="medium")
+    tx = 300
+    t_lines = _wrap(_clean(title, 80) or "Evento", f_t, W - tx - 50, 2)
+    d_lines = _wrap(_clean(description, 220), f_d, W - tx - 50, 3) if description else []
+    body_h = 34 + len(t_lines) * 48 + (len(d_lines) * 24 + 10 if d_lines else 0)
+    H = max(360, 56 + body_h + 96)
+    acc2 = _mix(accent, (255, 150, 60), 0.5)
+
+    img = _canvas(W, H, [(150, 120, 420, 320, accent, 100), (W - 80, H - 60, 460, 320, acc2, 70)], dots=False)
+    d = ImageDraw.Draw(img, "RGBA")
+    _frame(img, (10, 10, W - 10, H - 10), 30, accent, acc2, fill=(18, 19, 29, 238), width=2)
+    _holo(img, (10, 10, W - 10, H - 10), 30, 14)
+
+    # bloque de fecha
+    bx0, by0, bx1 = 46, 50, 256
+    by1 = by0 + 230
+    _halo(img, (bx0, by0, bx1, by1), accent, blur=20, alpha=120, r=26)
+    _rr(img, (bx0, by0, bx1, by1), 26, fill=(*PANEL, 255), outline=(*accent, 150), width=2)
+    _rr(img, (bx0, by0, bx1, by0 + 62), 26, fill=_grad((bx1 - bx0, 62), _lighten(accent, 0.25), accent, "v"))
+    _rr(img, (bx0, by0 + 36, bx1, by0 + 62), 2, fill=_grad((bx1 - bx0, 26), _mix(_lighten(accent, 0.25), accent, 0.6), accent, "v"))
+    _txt(d, (bx0 + bx1) // 2, by0 + 31, _MESES_UP[when.month - 1], _font(26, weight="black"), INK, align="c", valign="m")
+    _txt(d, (bx0 + bx1) // 2, by0 + 128, str(when.day), _font(96, weight="black"), TEXT, align="c", valign="m", shadow=True)
+    _txt(d, (bx0 + bx1) // 2, by0 + 202, _DIAS[when.weekday()], _font(15, weight="black"), (*_lighten(accent, 0.3), 255), align="c", valign="m")
+
+    # cabecera
+    _chip(img, d, tx, 46, ANNOUNCE_KINDS["evento"][0], INK, (*accent, 245), _font(12, weight="black"), h=28, px=14, icon="sparkle")
+    y = 90
+    for ln in t_lines:
+        _txt(d, tx, y, ln, f_t, TEXT, shadow=True)
+        y += 48
+    y += 4
+    for ln in d_lines:
+        _txt(d, tx, y, ln, f_d, (205, 212, 232))
+        y += 24
+
+    # información
+    iy = H - 84
+    x = tx
+    time_txt = f"{when.hour:02d}:{when.minute:02d} h"
+    x += _chip(img, d, x, iy, time_txt, TEXT, (*PANEL_HI, 255), _font(16, weight="bold"), h=36, px=16, icon="clock",
+               outline=(*accent, 110)) + 10
+    if place:
+        pl = _fit(_clean(place, 40), _font(16, weight="bold"), W - x - 60 - 40)
+        x += _chip(img, d, x, iy, pl, TEXT, (*PANEL_HI, 255), _font(16, weight="bold"), h=36, px=16, icon="pin",
+                   outline=(*accent, 110)) + 10
+    if host_name:
+        _txt(d, tx, iy + 52, f"Organiza  {_clean(host_name, 24)}", _font(13, weight="medium"), MUTED)
+
+    fname = "evento.jpg"
+    return _to_discord_file(img, fname), f"attachment://{fname}"
+
+
+def render_announcement_card(kind: str, title: str, text: str, author_name: str = "",
+                             avatar_bytes: Optional[bytes] = None) -> tuple[discord.File, str]:
+    label, icon, accent = ANNOUNCE_KINDS.get(kind, ANNOUNCE_KINDS["anuncio"])
+    W, pad = 960, 56
+    f_t, f_b = _font(38, weight="black"), _font(18, weight="medium")
+    t_lines = _wrap(_clean(title, 90) or "Anuncio", f_t, W - pad * 2 - 110, 2)
+    b_lines = _wrap(_clean(text, 420), f_b, W - pad * 2, 7) if text else []
+    H = 64 + 40 + len(t_lines) * 46 + (len(b_lines) * 27 + 24 if b_lines else 0) + 80
+    H = max(H, 300)
+    acc2 = _mix(accent, (130, 90, 255), 0.5)
+
+    img = _canvas(W, H, [(120, 100, 420, 300, accent, 100), (W - 80, H - 60, 460, 320, acc2, 70)], dots=False)
+    d = ImageDraw.Draw(img, "RGBA")
+    _frame(img, (10, 10, W - 10, H - 10), 30, accent, acc2, fill=(18, 19, 29, 238), width=2)
+    _holo(img, (10, 10, W - 10, H - 10), 30, 12)
+
+    # icono grande
+    _halo(img, (W - 150, 40, W - 60, 130), accent, blur=22, alpha=150, r=45)
+    _ell(img, (W - 150, 40, W - 60, 130), fill=_grad((90, 90), _lighten(accent, 0.4), accent, "d"))
+    _icon(img, icon, W - 105, 85, 50, INK)
+    _sparkle(img, W - 170, 150, 12, _lighten(accent, 0.5))
+    _sparkle(img, W - 40, 160, 9, _lighten(accent, 0.5))
+
+    _chip(img, d, pad, 48, label, INK, (*accent, 245), _font(12, weight="black"), h=28, px=14, icon=icon)
+    y = 92
+    for ln in t_lines:
+        _txt(d, pad, y, ln, f_t, TEXT, shadow=True)
+        y += 46
+    y += 12
+    if b_lines:
+        _rr(img, (pad, y + 2, pad + 4, y + len(b_lines) * 27 - 2), 2, fill=accent)
+        for ln in b_lines:
+            _txt(d, pad + 20, y, ln, f_b, (214, 220, 238))
+            y += 27
+    if author_name:
+        _txt(d, pad, H - 44, f"Publicado por  {_clean(author_name, 28)}", _font(13, weight="medium"), MUTED, valign="m")
+    _txt(d, W - pad, H - 44, "NEXUS", _font(13, weight="black"), DIM, align="r", valign="m")
+
+    fname = "anuncio.jpg"
     return _to_discord_file(img, fname), f"attachment://{fname}"

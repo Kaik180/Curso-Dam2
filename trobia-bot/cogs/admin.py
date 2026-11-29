@@ -303,6 +303,11 @@ def build_help_embed(section: str = "general") -> discord.Embed:
         inline=False,
     )
     e.add_field(
+        name="🗓️ Eventos y servidor",
+        value="`/eventos` próximos eventos · Staff: `/evento crear` `/anuncio` `/seguridad`",
+        inline=False,
+    )
+    e.add_field(
         name="🔁 Comercio entre jugadores",
         value="`/intercambio` — da y/o pide un Trobimon y monedas; la otra persona acepta o rechaza con un botón.",
         inline=False,

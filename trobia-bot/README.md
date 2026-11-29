@@ -29,6 +29,11 @@ Opcional: `ERROR_LOG_CHANNEL_ID` (canal privado donde el bot avisa de arranques 
 canales del servidor (`WELCOME_CHANNEL_ID`, `BOT_COMMANDS_CHANNEL_ID`, `CHAT_GENERAL_CHANNEL_ID`,
 `ROLES_CHANNEL_ID`, `INTRO_CHANNEL_ID`) también se pueden cambiar por variables de entorno.
 
+Seguridad y anuncios (opcionales): `MOD_LOG_CHANNEL_ID` (avisos de raids y spam; si no, usa `ERROR_LOG_CHANNEL_ID`),
+`ANNOUNCE_CHANNEL_ID` (canal por defecto de eventos y anuncios) y `ENABLE_MEMBERS_INTENT=1` (recibir las
+entradas por evento; exige activar *Server Members Intent* en el portal de Discord, si no, el bot arranca igual sin él).
+Todo esto también se puede configurar desde Discord con `/seguridad` y `/evento canal_anuncios`.
+
 Se sube una copia cada 5 min (solo si hubo cambios) y otra al apagarse; se conservan las últimas 10
 (`BACKUP_INTERVAL_MIN`, `BACKUP_KEEP`). **No pongas `BACKUP_CHANNEL_ID` en tu `.env` local**: el bot local y
 el de Render se pisarían las copias. Un despliegue puede perder como mucho los cambios de los últimos minutos.
@@ -42,5 +47,6 @@ el de Render se pisarían las copias. Un despliegue puede perder como mucho los 
 | Casino | `/moneda` `/dados` `/tragaperras` `/blackjack` `/ppt` `/duelo` |
 | Mascotas | `/cazar` `/mascota …` `/equipo …` `/intercambio` |
 | Gratis | `/trivia` `/adivina` `/ppt` |
+| Servidor | `/eventos` · staff: `/evento crear/cancelar/canal_anuncios` `/anuncio` `/seguridad estado/configurar/canal_logs/probar/terminar_raid/liberar` |
 | Admin | `/admin monedas` `/admin objeto` `/admin evento` `/admin backup` |
 | Ayuda | `/ayuda` |

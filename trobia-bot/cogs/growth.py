@@ -84,51 +84,6 @@ class BumpPingView(discord.ui.View):
             )
 
 
-class EventRSVPView(discord.ui.View):
-    """Vista interactiva de confirmación de asistencia para /evento."""
-
-    def __init__(self, title: str, when: str, desc: str, host_name: str):
-        super().__init__(timeout=None)
-        self.title_txt = title
-        self.when_txt = when
-        self.desc_txt = desc
-        self.host_name = host_name
-        self.attendees: list[int] = []
-
-    def build_embed(self) -> discord.Embed:
-        embed = discord.Embed(
-            title=f"📅 EVENTO · {self.title_txt}",
-            description=(
-                f"### 🕒 {self.when_txt}\n"
-                f"> {self.desc_txt}\n\n"
-                f"-# Organizado por **{self.host_name}** · Pulsa **¡Me apunto!** abajo para reservar sitio."
-            ),
-            color=config.COLOR_MAIN,
-        )
-        if self.attendees:
-            mentions = " · ".join(f"<@{uid}>" for uid in self.attendees[:25])
-            extra = f" *(+{len(self.attendees) - 25} más)*" if len(self.attendees) > 25 else ""
-            embed.add_field(name=f"✅ Apuntados ({len(self.attendees)})", value=mentions + extra, inline=False)
-        else:
-            embed.add_field(name="✅ Apuntados (0)", value="*¡Sé el primero en apuntarte!*", inline=False)
-        embed.set_footer(text="trobia Eventos · Invita a tus amigos con /invitar")
-        return embed
-
-    @discord.ui.button(label="¡Me apunto!", emoji="✅", style=discord.ButtonStyle.success)
-    async def join(self, interaction: discord.Interaction, button: discord.ui.Button):
-        uid = interaction.user.id
-        if uid not in self.attendees:
-            self.attendees.append(uid)
-        await interaction.response.edit_message(embed=self.build_embed(), view=self)
-
-    @discord.ui.button(label="No puedo ir", emoji="❌", style=discord.ButtonStyle.secondary)
-    async def leave(self, interaction: discord.Interaction, button: discord.ui.Button):
-        uid = interaction.user.id
-        if uid in self.attendees:
-            self.attendees.remove(uid)
-        await interaction.response.edit_message(embed=self.build_embed(), view=self)
-
-
 class Growth(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -425,27 +380,6 @@ class Growth(commands.Cog):
         )
         embed.set_footer(text=f"Lanzada por {interaction.user.display_name} · ¡Anímate a participar!")
         await interaction.response.send_message(embed=embed)
-
-    # ---------------------------------------------------------------- /evento
-    @app_commands.command(name="evento", description="[Staff] Publica un evento con botón interactivo de asistencia 📅")
-    @app_commands.default_permissions(manage_events=True)
-    @app_commands.describe(
-        titulo="Nombre del evento (ej: Noche de Cine: Interestelar)",
-        cuando="Día y hora (ej: Viernes 22:00h España)",
-        descripcion="Detalles del plan y premios si los hay",
-        mencionar="Rol opcional al que avisar del evento",
-    )
-    async def evento(
-        self,
-        interaction: discord.Interaction,
-        titulo: str,
-        cuando: str,
-        descripcion: str,
-        mencionar: Optional[discord.Role] = None,
-    ):
-        view = EventRSVPView(titulo, cuando, descripcion, interaction.user.display_name)
-        content = mencionar.mention if mencionar else None
-        await interaction.response.send_message(content=content, embed=view.build_embed(), view=view)
 
 
 async def setup(bot):

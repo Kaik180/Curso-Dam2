@@ -16,6 +16,7 @@ class Database:
         self.conn.execute("PRAGMA journal_mode=WAL")
         self._init_schema()
         self.prune_quest_data()
+        self.prune_events()
 
     def _init_schema(self):
         self.conn.executescript(
@@ -97,6 +98,29 @@ class Database:
                 quest_id   TEXT    NOT NULL,
                 claimed_at REAL    NOT NULL DEFAULT 0,
                 PRIMARY KEY (user_id, period, period_key, quest_id)
+            );
+            CREATE TABLE IF NOT EXISTS settings (
+                key   TEXT PRIMARY KEY,
+                value TEXT NOT NULL DEFAULT ''
+            );
+            CREATE TABLE IF NOT EXISTS events (
+                event_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+                title       TEXT    NOT NULL,
+                description TEXT    NOT NULL DEFAULT '',
+                place       TEXT    NOT NULL DEFAULT '',
+                starts_at   REAL    NOT NULL,
+                channel_id  INTEGER NOT NULL DEFAULT 0,
+                message_id  INTEGER NOT NULL DEFAULT 0,
+                host_id     INTEGER NOT NULL DEFAULT 0,
+                role_id     INTEGER NOT NULL DEFAULT 0,
+                state       TEXT    NOT NULL DEFAULT 'scheduled',
+                created_at  REAL    NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS event_rsvp (
+                event_id INTEGER NOT NULL,
+                user_id  INTEGER NOT NULL,
+                status   TEXT    NOT NULL,
+                PRIMARY KEY (event_id, user_id)
             );
             CREATE TABLE IF NOT EXISTS processed_interactions (
                 interaction_id INTEGER PRIMARY KEY,
@@ -468,6 +492,82 @@ class Database:
                 self.register_trobidex(to_uid, row["species_id"])
             return True
         return False
+
+    # ------------------------------------------------------------ ajustes
+    def get_setting(self, key: str, default: str = "") -> str:
+        row = self.conn.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+        return row["value"] if row else default
+
+    def set_setting(self, key: str, value) -> None:
+        self.conn.execute(
+            "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (key, str(value)),
+        )
+        self.conn.commit()
+
+    # ------------------------------------------------------------- eventos
+    def create_event(self, title: str, description: str, place: str, starts_at: float, host_id: int,
+                     channel_id: int = 0, role_id: int = 0) -> int:
+        cur = self.conn.execute(
+            """INSERT INTO events (title, description, place, starts_at, host_id, channel_id, role_id, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (title, description, place, starts_at, host_id, channel_id, role_id, time.time()),
+        )
+        self.conn.commit()
+        return cur.lastrowid
+
+    def get_event(self, event_id: int) -> dict | None:
+        row = self.conn.execute("SELECT * FROM events WHERE event_id = ?", (int(event_id),)).fetchone()
+        return dict(row) if row else None
+
+    def set_event_message(self, event_id: int, channel_id: int, message_id: int):
+        self.conn.execute("UPDATE events SET channel_id = ?, message_id = ? WHERE event_id = ?",
+                          (channel_id, message_id, int(event_id)))
+        self.conn.commit()
+
+    def set_event_state(self, event_id: int, state: str):
+        self.conn.execute("UPDATE events SET state = ? WHERE event_id = ?", (state, int(event_id)))
+        self.conn.commit()
+
+    def active_events(self) -> list[dict]:
+        """Eventos que aún hay que vigilar (recordatorios, inicio, cierre)."""
+        rows = self.conn.execute(
+            "SELECT * FROM events WHERE state IN ('scheduled', 'reminded', 'live') ORDER BY starts_at"
+        )
+        return [dict(r) for r in rows]
+
+    def set_rsvp(self, event_id: int, uid: int, status: str | None):
+        """status: 'yes' | 'maybe' | 'no' | None (quitar). Devuelve nada."""
+        if status is None:
+            self.conn.execute("DELETE FROM event_rsvp WHERE event_id = ? AND user_id = ?", (int(event_id), uid))
+        else:
+            self.conn.execute(
+                """INSERT INTO event_rsvp (event_id, user_id, status) VALUES (?, ?, ?)
+                   ON CONFLICT(event_id, user_id) DO UPDATE SET status = excluded.status""",
+                (int(event_id), uid, status),
+            )
+        self.conn.commit()
+
+    def get_rsvp(self, event_id: int, uid: int) -> str | None:
+        row = self.conn.execute("SELECT status FROM event_rsvp WHERE event_id = ? AND user_id = ?",
+                                (int(event_id), uid)).fetchone()
+        return row["status"] if row else None
+
+    def event_rsvps(self, event_id: int) -> dict[str, list[int]]:
+        out = {"yes": [], "maybe": [], "no": []}
+        for r in self.conn.execute("SELECT user_id, status FROM event_rsvp WHERE event_id = ? ORDER BY rowid",
+                                   (int(event_id),)):
+            out.setdefault(r["status"], []).append(r["user_id"])
+        return out
+
+    def prune_events(self, keep_days: int = 60):
+        cutoff = time.time() - keep_days * 86400
+        ids = [r["event_id"] for r in self.conn.execute(
+            "SELECT event_id FROM events WHERE state IN ('done', 'cancelled') AND starts_at < ?", (cutoff,))]
+        for eid in ids:
+            self.conn.execute("DELETE FROM event_rsvp WHERE event_id = ?", (eid,))
+            self.conn.execute("DELETE FROM events WHERE event_id = ?", (eid,))
+        self.conn.commit()
 
     def tradeable_pets(self, uid: int) -> list[dict]:
         """Mascotas que se pueden intercambiar: ni compañero activo ni en el equipo."""

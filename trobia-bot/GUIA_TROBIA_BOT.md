@@ -10,6 +10,7 @@
 |---|---|
 | 🛡️ **Equipos de 3 y Combinaciones** | `/equipo ver` · `/equipo asignar` · `/equipo auto` · `/equipo combinaciones` |
 | 🐾 **Trobimons: Caza y Colección (30)** | `/cazar` · `/incubadora` · `/trobidex` · `/mascota ver` · `/mascota lista` · `/mascota equipar` · `/mascota alimentar` · `/mascota evolucionar` · `/mascota apodo` |
+| 🗓️ **Servidor** | `/eventos` · staff: `/evento crear` · `/anuncio` · `/seguridad` (anti-raid y anti-spam) |
 | 🔁 **Comercio** | `/intercambio` (Trobimons y/o monedas, con aceptación de la otra persona) |
 | ⭐ **Trobimons Repetidos (Duplicados)** | `/mascota fusionar` (`1★` a `5★`) · `/mascota liberar` · `/mascota repetidos` (masivo 1 clic) · `/mascota prodigioso` (Portal) |
 | ⚔️ **Combate 3v3, Torre y Objetos** | `/mascota entrenar` · `/mascota torre` (Torre de Campeones) · `/mascota combatir` · `/mascota objeto` · `/mascota habilidad` |

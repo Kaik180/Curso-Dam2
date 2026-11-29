@@ -22,7 +22,7 @@ from utils import error_embed
 if sys.platform == "win32":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-EXTENSIONS = ["cogs.economy", "cogs.profile", "cogs.shop", "cogs.boxes", "cogs.games", "cogs.fun", "cogs.pets", "cogs.growth", "cogs.admin", "cogs.autoroles", "cogs.intro", "cogs.quests", "cogs.trade"]
+EXTENSIONS = ["cogs.economy", "cogs.profile", "cogs.shop", "cogs.boxes", "cogs.games", "cogs.fun", "cogs.pets", "cogs.growth", "cogs.admin", "cogs.autoroles", "cogs.intro", "cogs.quests", "cogs.trade", "cogs.security", "cogs.events"]
 PID_FILE = os.path.join(config.BASE_DIR, "data", "bot.pid")
 
 log = logging.getLogger("trobia")
@@ -71,8 +71,9 @@ class DeduplicatedTree(app_commands.CommandTree):
 
 
 class TrobiaBot(commands.Bot):
-    def __init__(self, restore_status: str = "disabled"):
-        intents = discord.Intents.default()  # sin intents privilegiados
+    def __init__(self, restore_status: str = "disabled", members_intent: bool = False):
+        intents = discord.Intents.default()  # sin intents privilegiados salvo que se pida
+        intents.members = members_intent
         super().__init__(
             command_prefix=commands.when_mentioned,
             intents=intents,
@@ -259,8 +260,19 @@ def main():
     ensure_single_instance()
     # Antes de abrir la BD: si el disco está vacío (Render), recupera la última copia de Discord.
     restore_status = backup.restore_if_missing(config.DB_PATH, config.TOKEN, config.BACKUP_CHANNEL_ID)
-    bot = TrobiaBot(restore_status)
-    bot.run(config.TOKEN, log_level=logging.WARNING)
+    use_members = config.ENABLE_MEMBERS_INTENT
+    while True:
+        bot = TrobiaBot(restore_status, members_intent=use_members)
+        try:
+            bot.run(config.TOKEN, log_level=logging.WARNING)
+            break
+        except discord.PrivilegedIntentsRequired:
+            if not use_members:
+                raise
+            print("⚠️ ENABLE_MEMBERS_INTENT=1 pero el intent no está activado en el portal de Discord "
+                  "(Bot → Privileged Gateway Intents → Server Members Intent). Arranco sin él.")
+            use_members = False
+            bot.db.conn.close()
 
 
 if __name__ == "__main__":
