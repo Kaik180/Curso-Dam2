@@ -243,9 +243,10 @@ class Events(commands.Cog):
                 ephemeral=True)
             return
         await interaction.response.defer(ephemeral=True)
-        file, _ = await asyncio.to_thread(render_announcement_card, kind, title, text, interaction.user.display_name)
+        card_text = text.split("\n\n", 1)[0]   # la tarjeta muestra solo el primer párrafo
+        file, _ = await asyncio.to_thread(render_announcement_card, kind, title, card_text, interaction.user.display_name)
         embed = discord.Embed(color=ANNOUNCE_COLOR(kind))
-        if len(text) > 330:  # la tarjeta recorta los textos largos: va completo aquí
+        if card_text != text or len(text) > 330:  # el texto completo (listas, enlaces, menciones) va en el mensaje
             embed.description = text[:4000]
         embed.set_image(url="attachment://anuncio.jpg")
         mention = "@everyone" if everyone else (role.mention if role else None)

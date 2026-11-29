@@ -1630,6 +1630,7 @@ ANNOUNCE_KINDS = {
     "sorteo":        ("SORTEO", "gift", (255, 205, 80)),
     "mantenimiento": ("MANTENIMIENTO", "gear", (90, 215, 255)),
     "importante":    ("IMPORTANTE", "warn", (255, 90, 100)),
+    "actualizacion": ("ACTUALIZACIÓN", "bolt", (235, 45, 60)),
 }
 
 
