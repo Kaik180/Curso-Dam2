@@ -31,7 +31,7 @@ def member_since(member: discord.abc.User) -> Optional[str]:
 
 
 def accent_for(db, uid: int) -> tuple[int, int, int]:
-    """Usa el color de perfil si el usuario lo personalizó; si no, el violeta de NEXUS."""
+    """Usa el color de perfil si el usuario lo personalizó; si no, el cian de KIZUNA."""
     col = user_color(db, uid, default=-1)
     return _int_to_rgb(col) if col >= 0 else DEFAULT_ACCENT
 
@@ -54,7 +54,7 @@ async def build_card(cog, member: discord.abc.User, guild: Optional[discord.Guil
     return await asyncio.to_thread(
         render_intro_card,
         display_name=member.display_name,
-        guild_name=guild.name if guild else "NEXUS",
+        guild_name=guild.name if guild else "KIZUNA",
         member_since=member_since(member),
         fields=fields,
         accent=accent_for(cog.db, member.id),
@@ -272,7 +272,7 @@ class Intro(commands.Cog):
         target = canal or interaction.guild.get_channel(INTRO_CHANNEL_ID) or interaction.channel
         embed = discord.Embed(
             description=(
-                "### ✨ Preséntate en NEXUS\n"
+                "### 🌐 Preséntate en KIZUNA // Cyber Lounge\n"
                 "Rellena un breve formulario y el bot publicará **tu tarjeta de presentación** aquí mismo.\n\n"
                 "- Edad, ciudad y estilo\n- Música, anime y series\n- Juego favorito y una frase sobre ti\n\n"
                 f"-# Pulsa el botón · también puedes usar /presentacion · premio de {INTRO_REWARD} {config.CURRENCY} la primera vez"

@@ -1,4 +1,4 @@
-"""Sistema interactivo y persistente de autoroles para NEXUS Lounge.
+"""Sistema interactivo y persistente de autoroles para KIZUNA // Cyber Lounge & Gaming.
 Menús desplegables para:
 1. 🎨 Colores de Nombre (exclusivos)
 2. 🎮 Videojuegos (multi-select)
@@ -403,13 +403,13 @@ class Autoroles(commands.Cog):
 
     def build_autoroles_embed(self) -> discord.Embed:
         embed = discord.Embed(
-            title="✦ PANEL DE PERSONALIZACIÓN Y AUTOROLES ✦",
+            title="✦ PANEL DE PERSONALIZACIÓN Y AUTOROLES // KIZUNA ✦",
             description=(
-                "Bienvenido/a a la central de personalización de **✦ NEXUS ✦ | Social Lounge & Gaming**.\n"
+                "Bienvenido/a a la central de personalización de **KIZUNA // Cyber Lounge & Gaming**.\n"
                 "Usa los menús desplegables inferiores para configurar tu perfil, tus juegos y las notificaciones que deseas recibir.\n\n"
                 "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
             ),
-            color=0x5865f2,
+            color=0x00C8FF,
         )
 
         embed.add_field(
@@ -450,7 +450,7 @@ class Autoroles(commands.Cog):
         )
 
         embed.set_footer(
-            text="✦ NEXUS Lounge · Puedes cambiar o quitar tus roles en cualquier momento",
+            text="KIZUNA // Cyber Lounge · Puedes cambiar o quitar tus roles en cualquier momento",
             icon_url=self.bot.user.display_avatar.url if self.bot.user else None,
         )
         return embed

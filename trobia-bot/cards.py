@@ -1233,7 +1233,7 @@ def render_profile_card(
 
     # ------ Zona central: XP + bio + stats
     gx0, gx1 = 322, 706
-    _txt(d, gx0, 36, "NEXUS · GAMER ID", _font(11, weight="black"), accent)
+    _txt(d, gx0, 36, "KIZUNA // GAMER ID", _font(11, weight="black"), accent)
     _txt(d, gx1, 36, f"Riqueza #{rank}", _font(11, weight="bold"), MUTED, align="r")
 
     pct = max(0.0, min(1.0, xp / max(1, xp_need)))
@@ -1319,7 +1319,7 @@ def render_welcome_card(member_name: str, member_count: int, inviter_name: Optio
     _art_tile(img, "tarongin", a_box, 24, border=_grad((230, 230), _lighten(accent, 0.3), GOLD, "d"), border_w=3)
 
     rx = 302
-    _chip(img, d, rx, 42, "BIENVENIDO/A A NEXUS", INK, (*accent, 245), _font(12, weight="black"), h=28, px=14, icon="star")
+    _chip(img, d, rx, 42, "BIENVENIDO/A A KIZUNA", INK, (*accent, 245), _font(12, weight="black"), h=28, px=14, icon="star")
     f_n = _font(42, weight="black")
     _txt(d, rx, 82, _fit(_display(member_name, "NUEVO MIEMBRO", 24), f_n, W - rx - 40), f_n, TEXT, shadow=True)
     sub = f"Miembro #{member_count} de la comunidad"
@@ -1463,7 +1463,7 @@ def render_intro_card(
         for li, line in enumerate(q_lines):
             _txt(d, pad + 32, y + 34 + li * 24, line, f_q, (214, 220, 238))
 
-    _txt(d, W // 2, H - 30, "NEXUS · crea la tuya con /presentacion", _font(11, weight="medium"), DIM, align="c", valign="m")
+    _txt(d, W // 2, H - 30, "KIZUNA // crea la tuya con /presentacion", _font(11, weight="medium"), DIM, align="c", valign="m")
 
     fname = "intro_card.jpg"
     return _to_discord_file(img, fname), f"attachment://{fname}"
@@ -1726,7 +1726,7 @@ def render_announcement_card(kind: str, title: str, text: str, author_name: str 
             y += 27
     if author_name:
         _txt(d, pad, H - 44, f"Publicado por  {_clean(author_name, 28)}", _font(13, weight="medium"), MUTED, valign="m")
-    _txt(d, W - pad, H - 44, "NEXUS", _font(13, weight="black"), DIM, align="r", valign="m")
+    _txt(d, W - pad, H - 44, "KIZUNA", _font(13, weight="black"), DIM, align="r", valign="m")
 
     fname = "anuncio.jpg"
     return _to_discord_file(img, fname), f"attachment://{fname}"

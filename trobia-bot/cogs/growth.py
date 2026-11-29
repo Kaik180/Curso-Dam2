@@ -126,7 +126,7 @@ class Growth(commands.Cog):
             embed = discord.Embed(
                 title="🚀 ¡Ya se puede volver a hacer /bump!",
                 description=(
-                    "### Ayuda a subir **trobia** al Top de Disboard\n"
+                    "### Ayuda a subir **KIZUNA** al Top de Disboard\n"
                     f"Usa **`/bump`** ahora mismo para atraer nuevos miembros y llévate al instante:\n"
                     f"• **{fmt(BUMP_REWARD_COINS)}**\n"
                     f"• **1x 🔴 Orbe Básico** para `/cazar`\n"
@@ -190,7 +190,7 @@ class Growth(commands.Cog):
         next_ts = now + BUMP_COOLDOWN
 
         embed = discord.Embed(
-            title="🚀 ¡Gracias por impulsar trobia en Disboard!",
+            title="🚀 ¡Gracias por impulsar KIZUNA en Disboard!",
             description=(
                 f"### {bumper.mention} ha subido el servidor al Top\n"
                 f"**Recompensa recibida:**\n"
@@ -248,7 +248,7 @@ class Growth(commands.Cog):
         card_file, card_url = render_welcome_card(member.display_name, member_count, inviter_name)
 
         embed = discord.Embed(
-            title=f"🍊 ¡Bienvenido/a a trobia, {member.display_name}!",
+            title=f"🌐 ¡Bienvenido/a a KIZUNA, {member.display_name}!",
             description=(
                 f"### ¡Qué alegría tenerte por aquí, {member.mention}!{inviter_txt}\n\n"
                 f"🎁 **Regalo de bienvenida entregado:** +{fmt(NEWCOMER_BONUS_COINS)} y **1x 🔴 Orbe Básico**.\n\n"
@@ -260,7 +260,7 @@ class Growth(commands.Cog):
             color=config.COLOR_MAIN,
         )
         embed.set_image(url=card_url)
-        embed.set_footer(text=f"trobia · Miembro #{member_count} · Usa /invitar para traer amigos y ganar premios")
+        embed.set_footer(text=f"KIZUNA // Cyber Lounge · Miembro #{member_count} · Usa /invitar para traer amigos")
         try:
             await message.channel.send(embed=embed, file=card_file, view=BumpPingView())
         except discord.HTTPException:
@@ -296,7 +296,7 @@ class Growth(commands.Cog):
         embed = discord.Embed(
             title="💌 Tu Enlace de Invitación Personal",
             description=(
-                f"### Comparte este enlace y trae gente nueva a **trobia**:\n"
+                f"### Comparte este enlace y trae gente nueva a **KIZUNA**:\n"
                 f"{personal_url}\n\n"
                 f"**🎁 Recompensas automáticas por cada amigo que entre:**\n"
                 f"• **Para ti:** +{fmt(INVITE_REWARD_COINS)} + **1x 🔵 Súper Orbe**\n"
@@ -323,7 +323,7 @@ class Growth(commands.Cog):
         i_lines = [f"{medals[i]} <@{r['user_id']}> ─ **{r['value']}** invitados" for i, r in enumerate(inv_rows)]
 
         embed = discord.Embed(
-            title="🚀 Top Crecimiento de trobia",
+            title="🚀 Top Crecimiento de KIZUNA",
             description="-# ¡Ayuda a crecer la comunidad haciendo `/bump` en Disboard o compartiendo tu `/invitar`!",
             color=config.COLOR_MAIN,
         )
@@ -374,7 +374,7 @@ class Growth(commands.Cog):
         self._last_q_ts = now
         q = random.choice(DAILY_QUESTIONS)
         embed = discord.Embed(
-            title="💬 Pregunta del Día — trobia",
+            title="💬 Pregunta del Día — KIZUNA",
             description=f"### {q}\n\n-# ¡Responde en el chat y debate con la comunidad!",
             color=config.COLOR_INFO,
         )
