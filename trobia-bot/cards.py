@@ -14,6 +14,7 @@ import colorsys
 import io
 import math
 import os
+import random
 import re
 import unicodedata
 from functools import lru_cache
@@ -1470,6 +1471,7 @@ def _to_3d(flat: Image.Image, accent) -> Image.Image:
     gd.polygon([(cw * 0.83, 0), (cw * 0.87, 0), (cw * 0.49, ch), (cw * 0.45, ch)], fill=(255, 255, 255, 22))
     gloss = gloss.filter(ImageFilter.GaussianBlur(5))
     card.alpha_composite(gloss)
+    ImageDraw.Draw(card).line((radius + 6, 1, cw - radius - 6, 1), fill=(255, 255, 255, 120), width=2)   # reborde de luz
     card.putalpha(mask)
 
     # grosor: copias oscuras desplazadas detrás de la tarjeta
@@ -1492,13 +1494,29 @@ def _to_3d(flat: Image.Image, accent) -> Image.Image:
     glow = Image.new("RGBA", (CW // 2, CH // 2), (0, 0, 0, 0))
     ImageDraw.Draw(glow).ellipse((CW * 0.06 // 2, CH * 0.22 // 2, CW * 0.94 // 2, CH * 0.92 // 2), fill=(*accent, 95))
     bg.alpha_composite(glow.filter(ImageFilter.GaussianBlur(60)).resize((CW, CH), Image.Resampling.BILINEAR))
-    d = ImageDraw.Draw(bg, "RGBA")
+    # luces desenfocadas (bokeh) detrás de la tarjeta
+    rnd = random.Random(7)
+    bok = Image.new("RGBA", (CW, CH), (0, 0, 0, 0))
+    bd = ImageDraw.Draw(bok)
+    for _ in range(16):
+        bxp, byp, br = rnd.randint(0, CW), rnd.randint(0, int(CH * 0.8)), rnd.randint(10, 34)
+        bcol = rnd.choice((accent, _hue(accent, 60), _hue(accent, -60), (255, 255, 255)))
+        bd.ellipse((bxp - br, byp - br, bxp + br, byp + br), fill=(*bcol, rnd.randint(22, 52)))
+    bg.alpha_composite(bok.filter(ImageFilter.GaussianBlur(5)))
     horizon = top + sh + gap + 6
+    grid = Image.new("RGBA", (CW, CH), (0, 0, 0, 0))
+    gdr = ImageDraw.Draw(grid)
     for i in range(-12, 13):                                   # suelo con rejilla en perspectiva
-        d.line((CW / 2 + i * 38, horizon, CW / 2 + i * 120, CH), fill=(*accent, 13), width=1)
+        gdr.line((CW / 2 + i * 38, horizon, CW / 2 + i * 120, CH), fill=(*accent, 90), width=1)
     for j in range(1, 8):
         yy = horizon + (CH - horizon) * (j / 7) ** 1.7
-        d.line((0, yy, CW, yy), fill=(*accent, 11), width=1)
+        gdr.line((0, yy, CW, yy), fill=(*accent, 80), width=1)
+    gfade = Image.new("L", (CW, CH), 0)
+    gfd = ImageDraw.Draw(gfade)
+    for yy in range(int(horizon), CH):
+        gfd.line((0, yy, CW, yy), fill=int(150 * max(0.0, 1 - (yy - horizon) / max(1, CH - horizon)) ** 0.9))
+    grid.putalpha(ImageChops.multiply(grid.getchannel("A"), gfade))
+    bg.alpha_composite(grid)
 
     # perspectiva: el lado derecho se aleja un poco
     far = 0.965
@@ -1531,6 +1549,24 @@ def _to_3d(flat: Image.Image, accent) -> Image.Image:
     return bg.convert("RGB")
 
 
+def _hue(c, deg, s_min=0.5, v_min=0.92):
+    """Gira el tono de un color (paleta de acentos vecinos, siempre vivos)."""
+    h, sat, v = colorsys.rgb_to_hsv(*(x / 255 for x in c[:3]))
+    r, g, b = colorsys.hsv_to_rgb((h + deg / 360.0) % 1.0, max(sat, s_min), max(v, v_min))
+    return int(r * 255), int(g * 255), int(b * 255)
+
+
+def _grad_text(img, x, y, text, font, c0, c1):
+    """Texto con degradado vertical (c0 arriba -> c1 abajo) y sombra."""
+    w, h = int(_tw(text, font)) + 8, int(_lh(font)) + 8
+    m = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(m).text((4, 2), text, font=font, fill=255)
+    sh = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).text((6, 5), text, font=font, fill=(0, 0, 0, 170))
+    img.alpha_composite(sh, (int(x) - 4, int(y) - 2))
+    img.paste(_grad((w, h), c0, c1, "v"), (int(x) - 4, int(y) - 2), m)
+
+
 def render_intro_card(
     display_name: str,
     guild_name: str,
@@ -1541,12 +1577,18 @@ def render_intro_card(
     quote: str = "",
     about: str = "",
     fx3d: bool = True,
+    level: Optional[int] = None,
+    companion: Optional[dict] = None,
 ) -> tuple[discord.File, str]:
-    """Tarjeta de presentación. `fields` = [(icono, ETIQUETA, valor), ...]; se omiten los vacíos."""
+    """Tarjeta de presentación. `fields` = [(icono, ETIQUETA, valor), ...]; se omiten los vacíos.
+
+    `level` (int) y `companion` ({species_id, name, level, stars}) son opcionales y salen en la cabecera.
+    """
     W = 900
     pad, gap = 40, 16
     tile_w = (W - 2 * pad - gap) // 2
     f_lab, f_val, f_q = _font(11, weight="black"), _font(18, weight="bold"), _font(17, weight="medium")
+    pal = [accent, _hue(accent, 38), _hue(accent, 76), _hue(accent, -38), _hue(accent, -76), _hue(accent, 150)]
 
     tiles = []
     for icon, label, value in fields:
@@ -1555,9 +1597,8 @@ def render_intro_card(
             lines = _wrap(value, f_val, tile_w - 36, 3)
             tiles.append((icon, label, lines))
     quote = _clean(quote, 160)
-    q_lines = _wrap(quote, f_q, W - 2 * pad - 40, 3) if quote else []
+    q_lines = _wrap(quote, f_q, W - 2 * pad - 64, 3) if quote else []
 
-    # ---- medir alturas por fila (2 columnas)
     def tile_h(lines):
         return 40 + len(lines) * 24 + 12
 
@@ -1571,83 +1612,120 @@ def render_intro_card(
     about_h = (44 + len(a_lines) * 24) if a_lines else 0
     H = head_h + body_h + (gap + quote_h if quote_h else 0) + (gap + about_h if about_h else 0) + 64
 
-    acc2 = _mix(accent, (130, 90, 255), 0.5)
-    img = _canvas(W, H, [(150, 110, 420, 320, accent, 100), (W - 100, H - 80, 460, 340, acc2, 70)], dots=False)
+    acc2 = _hue(accent, 70)
+    img = _canvas(W, H, [(150, 120, 440, 330, accent, 115), (W - 90, 160, 420, 300, acc2, 80), (W // 2, H - 60, 620, 300, _hue(accent, -60), 60)], dots=False)
     d = ImageDraw.Draw(img, "RGBA")
+    _frame(img, (10, 10, W - 10, H - 10), 30, accent, acc2, fill=(16, 17, 27, 232), width=2)
+    _holo(img, (10, 10, W - 10, H - 10), 30, 12)
+    for (bx, by, dx_, dy_) in ((24, 24, 1, 1), (W - 24, 24, -1, 1), (24, H - 24, 1, -1), (W - 24, H - 24, -1, -1)):
+        _line(img, (bx, by), (bx + dx_ * 22, by), (*accent, 150), 2)
+        _line(img, (bx, by), (bx, by + dy_ * 22), (*accent, 150), 2)
 
-    _frame(img, (10, 10, W - 10, H - 10), 30, accent, acc2, fill=(18, 19, 29, 236), width=2)
+    # ---- banner de la cabecera
+    bx0, by0, bx1, by1 = 26, 26, W - 26, head_h - 14
+    _halo(img, (bx0 + 6, by0 + 10, bx1 - 6, by1 + 8), accent, blur=16, alpha=70, r=26)
+    _rr(img, (bx0, by0, bx1, by1), 26, fill=_grad((bx1 - bx0, by1 - by0), (*_mix(accent, (10, 12, 22), 0.55), 255), (*_mix(acc2, (10, 12, 22), 0.82), 255), "d"))
+    stripes = Image.new("RGBA", (bx1 - bx0, by1 - by0), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(stripes)
+    for sx in range(-(by1 - by0), bx1 - bx0, 26):
+        sd.polygon([(sx, by1 - by0), (sx + 8, by1 - by0), (sx + 8 + (by1 - by0), 0), (sx + (by1 - by0), 0)], fill=(255, 255, 255, 9))
+    stripes.putalpha(ImageChops.multiply(stripes.getchannel("A"), _clip_rr(stripes.size, (0, 0, bx1 - bx0, by1 - by0), 26)))
+    img.alpha_composite(stripes, (bx0, by0))
+    _rr(img, (bx0, by0, bx1, by1), 26, outline=(*_lighten(accent, 0.3), 120), width=1)
+    _rr(img, (bx0 + 3, by0 + 3, bx1 - 3, by0 + 40), 23, fill=_grad((bx1 - bx0 - 6, 37), (255, 255, 255, 26), (255, 255, 255, 0), "v"))
 
-    # ---- avatar con órbitas y destellos
-    cx, cy, rad = 112, 112, 58
-    for rx_, ry_, ang, a, st in ((rad + 28, 24, -22, 110, 0.22), (rad + 54, 36, 14, 60, None), (rad + 80, 30, -58, 34, None)):
+    # ---- avatar: esfera de cristal con órbitas
+    cx, cy, rad = 118, 112, 56
+    for rx_, ry_, ang, a, st in ((rad + 26, 22, -22, 120, 0.22), (rad + 50, 34, 14, 64, None), (rad + 74, 28, -58, 36, None)):
         _orbit(img, cx, cy, rx_, ry_, ang, accent, a, sat_t=st)
-    _halo(img, (cx - rad, cy - rad, cx + rad, cy + rad), accent, blur=18, alpha=190, r=rad)
-    _ell(img, (cx - rad - 7, cy - rad - 7, cx + rad + 7, cy + rad + 7), fill=_grad((2 * rad + 14, 2 * rad + 14), _lighten(accent, 0.4), accent, "d"))
-    _ell(img, (cx - rad - 3, cy - rad - 3, cx + rad + 3, cy + rad + 3), fill=(18, 19, 29))
+    _halo(img, (cx - rad, cy - rad, cx + rad, cy + rad), accent, blur=18, alpha=200, r=rad)
+    _ell(img, (cx - rad - 7, cy - rad - 7, cx + rad + 7, cy + rad + 7), fill=_grad((2 * rad + 14, 2 * rad + 14), _lighten(accent, 0.5), acc2, "d"))
+    _ell(img, (cx - rad - 3, cy - rad - 3, cx + rad + 3, cy + rad + 3), fill=(16, 17, 27))
     av = _avatar_image(avatar_bytes, rad * 2)
     if av is not None:
         _ell(img, (cx - rad, cy - rad, cx + rad, cy + rad), fill=av)
     else:
         _ell(img, (cx - rad, cy - rad, cx + rad, cy + rad), fill=_grad((rad * 2, rad * 2), _darken(accent, 0.2), _darken(accent, 0.65), "d"))
-        _txt(d, cx, cy, (_clean(display_name)[:1] or "?").upper(), _font(54, weight="black"), TEXT, align="c", valign="m")
+        _txt(d, cx, cy, (_clean(display_name)[:1] or "?").upper(), _font(52, weight="black"), TEXT, align="c", valign="m")
     _glass_sphere(img, cx, cy, rad)
-    for sx, sy, sz in ((cx + 84, cy - 78, 14), (cx - 92, cy + 62, 10), (W - 70, 46, 16), (W - 130, 150, 9), (cx + 190, 26, 9)):
-        _sparkle(img, sx, sy, sz, _lighten(accent, 0.5))
+    for sx, sy, sz in ((cx + 84, cy - 80, 14), (cx - 96, cy + 64, 10), (W - 70, 46, 14), (W - 330, 150, 9), (cx + 200, 40, 9)):
+        _sparkle(img, sx, sy, sz, _lighten(accent, 0.55))
 
-    # ---- cabecera
+    # ---- compañero (Trobimon activo)
+    name_w = W - 214 - 36
+    if companion and companion.get("species_id") in CREATURES:
+        sp = CREATURES[companion["species_id"]]
+        el_col = ELEMENT_COLORS.get(sp["element"], accent)
+        rar_col = _int_to_rgb(RARITIES[sp["rarity"]]["color"])
+        ts = 112
+        tx0, ty0 = bx1 - 18 - ts, by0 + 14
+        _halo(img, (tx0, ty0, tx0 + ts, ty0 + ts), el_col, blur=14, alpha=150, r=20)
+        _art_tile(img, sp["id"], (tx0, ty0, tx0 + ts, ty0 + ts), 20, border=_grad((ts, ts), _lighten(rar_col, 0.3), el_col, "d"), border_w=3)
+        _holo(img, (tx0, ty0, tx0 + ts, ty0 + ts), 20, 22)
+        label = _fit(f"{_clean(companion.get('name') or sp['name'], 16)} · NV {companion.get('level', 1)}", _font(11, weight="bold"), ts + 24)
+        _txt(d, tx0 + ts // 2, ty0 + ts + 16, label, _font(11, weight="bold"), (225, 232, 248), align="c", valign="m")
+        _chip(img, d, tx0 + 8, ty0 + 8, "COMPAÑERO", INK, (*_lighten(el_col, 0.2), 235), _font(9, weight="black"), h=18, px=8)
+        name_w = tx0 - 214 - 22
+
+    # ---- nombre
     tx = 214
     guild = _clean(guild_name, 40).upper() or "LA COMUNIDAD"
-    _txt_tracked(d, tx, 62, f"SE PRESENTA EN {guild}"[:52], _font(12, weight="black"), (*_lighten(accent, 0.25), 255), tracking=2)
+    _txt_tracked(d, tx, 50, f"SE PRESENTA EN {guild}"[:52], _font(12, weight="black"), (*_lighten(accent, 0.3), 255), tracking=2)
     name = _clean(display_name, 40) or "Nuevo miembro"
-    for size in (46, 42, 38, 34, 30, 26):
+    for size in (48, 44, 40, 36, 32, 28):
         fn = _font(size, weight="black")
-        if _tw(name, fn) <= W - tx - 36:
+        if _tw(name, fn) <= name_w:
             break
-    name = _fit(name, fn, W - tx - 36)
-    _txt(d, tx, 86, name, fn, TEXT, shadow=True)
+    name = _fit(name, fn, name_w)
+    _grad_text(img, tx, 70, name, fn, (255, 255, 255), _lighten(accent, 0.55))
+    _line(img, (tx, 134), (tx + min(int(_tw(name, fn)), name_w), 134), (*accent, 200), 2)
+    cxp = tx
+    if level is not None:
+        cxp += _chip(img, d, cxp, 148, f"NIVEL {int(level)}", INK, (*_lighten(accent, 0.15), 245), _font(11, weight="black"), h=26, px=12, icon="star") + 8
     if member_since:
-        _icon(img, "user", tx + 8, 152, 15, MUTED)
-        _txt(d, tx + 24, 152, f"Miembro desde {member_since}", _font(15, weight="medium"), MUTED, valign="m")
+        _chip(img, d, cxp, 148, f"MIEMBRO DESDE {member_since.upper()}", (205, 214, 232), (255, 255, 255, 20), _font(11, weight="bold"), h=26, px=12,
+              icon="user", outline=(255, 255, 255, 40))
 
-    # ---- casillas
+    # ---- casillas (cada una con su tono)
     y = head_h
+    n = 0
     for row, rh in zip(rows, rows_h):
         for ci, (icon, label, lines) in enumerate(row):
+            col = pal[n % len(pal)]
+            n += 1
             x = pad + ci * (tile_w + gap)
-            if len(row) == 1:
-                tw_ = W - 2 * pad
-            else:
-                tw_ = tile_w
+            tw_ = (W - 2 * pad) if len(row) == 1 else tile_w
             _halo(img, (x + 4, y + 9, x + tw_ - 4, y + rh + 9), (0, 0, 0), blur=9, alpha=175, r=18)
-            _rr(img, (x, y, x + tw_, y + rh), 18, fill=(*PANEL_HI, 235), outline=(*accent, 62), width=1)
-            _rr(img, (x, y, x + tw_, y + rh), 18, fill=_grad((tw_, rh), (*accent, 26), (*accent, 0), "d"))
+            _rr(img, (x, y, x + tw_, y + rh), 18, fill=(*PANEL_HI, 238), outline=(*col, 78), width=1)
+            _rr(img, (x, y, x + tw_, y + rh), 18, fill=_grad((tw_, rh), (*col, 34), (*col, 0), "d"))
             _bevel(img, x, y, tw_, rh)
-            _icon(img, icon, x + 28, y + 26, 18, _lighten(accent, 0.3))
-            _txt_tracked(d, x + 48, y + 19, label, f_lab, (*_lighten(accent, 0.3), 255), tracking=1)
+            _rr(img, (x, y + 16, x + 4, y + rh - 16), 2, fill=col)
+            _rr(img, (x + 14, y + 11, x + 46, y + 43), 11, fill=_grad((32, 32), _darken(col, 0.45), _darken(col, 0.72), "d"), outline=(*col, 170), width=1)
+            _icon(img, icon, x + 30, y + 27, 17, _lighten(col, 0.3))
+            _txt_tracked(d, x + 58, y + 14, label, f_lab, (*_lighten(col, 0.3), 255), tracking=1)
             for li, line in enumerate(lines):
-                _txt(d, x + 20, y + 42 + li * 24, line, f_val, TEXT)
+                _txt(d, x + 58, y + 33 + li * 24, line, f_val, TEXT)
         y += rh + gap
 
-    # ---- frase
-    if q_lines:
-        _halo(img, (pad + 4, y + 8, W - pad - 4, y + quote_h + 8), (0, 0, 0), blur=9, alpha=165, r=18)
-        _rr(img, (pad, y, W - pad, y + quote_h), 18, fill=(*PANEL, 235), outline=(*accent, 50), width=1)
-        _bevel(img, pad, y, W - 2 * pad, quote_h)
-        _rr(img, (pad + 14, y + 14, pad + 18, y + quote_h - 14), 2, fill=accent)
-        _txt_tracked(d, pad + 32, y + 12, "MI FRASE", f_lab, (*_lighten(accent, 0.3), 255), tracking=1)
-        for li, line in enumerate(q_lines):
-            _txt(d, pad + 32, y + 34 + li * 24, line, f_q, (214, 220, 238))
-        y += quote_h + gap
+    def text_panel(y0, h0, title, text_lines, col, quote_mark=False):
+        _halo(img, (pad + 4, y0 + 8, W - pad - 4, y0 + h0 + 8), (0, 0, 0), blur=9, alpha=165, r=18)
+        _rr(img, (pad, y0, W - pad, y0 + h0), 18, fill=(*PANEL, 238), outline=(*col, 70), width=1)
+        _rr(img, (pad, y0, W - pad, y0 + h0), 18, fill=_grad((W - 2 * pad, h0), (*col, 26), (*col, 0), "h"))
+        _bevel(img, pad, y0, W - 2 * pad, h0)
+        _rr(img, (pad + 14, y0 + 14, pad + 18, y0 + h0 - 14), 2, fill=col)
+        if quote_mark:
+            qm = Image.new("RGBA", (120, 120), (0, 0, 0, 0))
+            ImageDraw.Draw(qm).text((60, 66), "”", font=_font(96, weight="black"), fill=(*_lighten(col, 0.2), 44), anchor="mm")
+            img.alpha_composite(qm, (W - pad - 104, int(y0 + h0 / 2 - 56)))
+        _txt_tracked(d, pad + 32, y0 + 12, title, f_lab, (*_lighten(col, 0.3), 255), tracking=1)
+        for li, line in enumerate(text_lines):
+            _txt(d, pad + 32, y0 + 34 + li * 24, line, f_q, (218, 224, 240))
 
-    # ---- algo que quiero contar
+    if q_lines:
+        text_panel(y, quote_h, "MI FRASE", q_lines, pal[1], quote_mark=True)
+        y += quote_h + gap
     if a_lines:
-        _halo(img, (pad + 4, y + 8, W - pad - 4, y + about_h + 8), (0, 0, 0), blur=9, alpha=165, r=18)
-        _rr(img, (pad, y, W - pad, y + about_h), 18, fill=(*PANEL, 235), outline=(*accent, 50), width=1)
-        _bevel(img, pad, y, W - 2 * pad, about_h)
-        _rr(img, (pad + 14, y + 14, pad + 18, y + about_h - 14), 2, fill=accent)
-        _txt_tracked(d, pad + 32, y + 12, "ALGO QUE QUIERO CONTAR", f_lab, (*_lighten(accent, 0.3), 255), tracking=1)
-        for li, line in enumerate(a_lines):
-            _txt(d, pad + 32, y + 34 + li * 24, line, f_q, (214, 220, 238))
+        text_panel(y, about_h, "ALGO QUE QUIERO CONTAR", a_lines, pal[2])
 
     _txt(d, W // 2, H - 30, "KIZUNA // crea la tuya con /presentacion", _font(11, weight="medium"), DIM, align="c", valign="m")
 

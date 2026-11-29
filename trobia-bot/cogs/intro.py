@@ -43,6 +43,11 @@ async def build_card(cog, member: discord.abc.User, guild: Optional[discord.Guil
         avatar = await member.display_avatar.replace(size=256, format="png", static_format="png").read()
     except Exception:
         avatar = None
+    uid = member.id
+    level = cog.db.get_user(uid)["level"]
+    pet = cog.db.get_active_pet(uid)
+    companion = ({"species_id": pet["species_id"], "name": pet.get("nickname"), "level": pet["level"], "stars": pet.get("stars", 0)}
+                 if pet else None)
     fields = [
         ("cake", "EDAD", data["age"]),
         ("pin", "CIUDAD", data["city"]),
@@ -61,6 +66,8 @@ async def build_card(cog, member: discord.abc.User, guild: Optional[discord.Guil
         avatar_bytes=avatar,
         quote=data["quote"],
         about=data["about"],
+        level=level,
+        companion=companion,
     )
 
 
