@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: trobia-bot
+    runtime: python
+    region: frankfurt
+    plan: free
+    rootDir: trobia-bot
+    buildCommand: pip install -r requirements.txt
+    startCommand: python bot.py
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: PORT
+        value: 8080
+      - key: DISCORD_TOKEN
+        sync: false
+      - key: GUILD_ID
+        sync: false
+      - key: APPLICATION_ID
+        sync: false

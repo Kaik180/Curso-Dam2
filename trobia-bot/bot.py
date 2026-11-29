@@ -4,8 +4,11 @@ import logging
 import os
 import signal
 import sys
+import time
 import traceback
 
+import aiohttp
+from aiohttp import web
 import discord
 from discord import app_commands
 from discord.ext import commands, tasks
@@ -75,8 +78,41 @@ class TrobiaBot(commands.Bot):
             tree_cls=DeduplicatedTree,
         )
         self.db = Database(config.DB_PATH)
+        self._web_runner = None
+
+    async def _start_http_server(self):
+        """Inicia un micro-servidor HTTP para responder a los health checks de Render y mantenerlo despierto."""
+        app = web.Application()
+
+        async def handle_ping(request):
+            return web.json_response({
+                "status": "ok",
+                "service": "trobia-bot",
+                "uptime_ready": self.is_ready(),
+                "latency_ms": round(self.latency * 1000, 1) if self.is_ready() else 0,
+                "guilds": len(self.guilds),
+                "timestamp": int(time.time()),
+            })
+
+        app.router.add_get("/", handle_ping)
+        app.router.add_get("/ping", handle_ping)
+        app.router.add_get("/health", handle_ping)
+
+        port = int(os.getenv("PORT", "8080"))
+        runner = web.AppRunner(app)
+        await runner.setup()
+        site = web.TCPSite(runner, "0.0.0.0", port)
+        await site.start()
+        self._web_runner = runner
+        print(f"🌐 Servidor web keep-alive escuchando en http://0.0.0.0:{port} (/health, /ping)")
+
+    async def close(self):
+        if self._web_runner:
+            await self._web_runner.cleanup()
+        await super().close()
 
     async def setup_hook(self):
+        await self._start_http_server()
         for ext in EXTENSIONS:
             await self.load_extension(ext)
         self.tree.on_error = self.on_app_command_error
@@ -102,9 +138,30 @@ class TrobiaBot(commands.Bot):
         }[kind]
         await self.change_presence(activity=discord.Activity(type=act_type, name=text))
 
+    @tasks.loop(minutes=9)
+    async def keep_alive_pinger(self):
+        """Auto-ping periódico cada 9 min para evitar el sleep del tier Free de Render (umbral: 15 min)."""
+        host = os.getenv("RENDER_EXTERNAL_HOSTNAME") or os.getenv("RENDER_EXTERNAL_URL")
+        if not host:
+            return
+        target = f"https://{host}/health" if not host.startswith("http") else f"{host.rstrip('/')}/health"
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.get(target, timeout=10) as resp:
+                    if resp.status == 200:
+                        log.info(f"💓 Keep-alive exitoso a {target}")
+        except Exception as e:
+            log.warning(f"⚠️ Error en ping keep-alive a {target}: {e}")
+
+    @keep_alive_pinger.before_loop
+    async def before_keep_alive(self):
+        await self.wait_until_ready()
+
     async def on_ready(self):
         if not self.rotate_status.is_running():
             self.rotate_status.start()
+        if not self.keep_alive_pinger.is_running():
+            self.keep_alive_pinger.start()
         print(f"🍊 Conectado como {self.user} — ¡listo para jugar! (Ctrl+C para apagar)")
 
     async def on_app_command_error(self, interaction: discord.Interaction, error: app_commands.AppCommandError):
