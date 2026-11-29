@@ -16,27 +16,28 @@ Funciona mientras la ventana esté abierta y el ordenador encendido.
 - `data/trivia.py` → preguntas de trivia.
 - `data/trobia.db` → base de datos (se crea sola).
 
+## Configuración rápida (un solo comando)
+Tras desplegar, un administrador ejecuta **`/admin configurar`** una vez. El bot:
+- crea la categoría privada **🤖 Bot (privado)** con `#bot-logs` y `#bot-backups` (ocultos a @everyone; si ya existen
+  y son visibles para todos, no los usa y avisa),
+- envía ahí los arranques, errores, raids y spam (`/seguridad` usa el mismo canal),
+- activa las copias de seguridad y sube la primera,
+- detecta un canal de anuncios por su nombre (*anuncios*, *novedades*…) para `/evento` y `/anuncio`.
+
+Necesita el permiso **Gestionar canales** (la invitación con `permissions=8` ya lo incluye).
+
 ## Persistencia en Render (plan gratuito)
-El disco de Render gratis se borra en cada despliegue. Para no perder los datos, el bot guarda copias de
-la base de datos en un **canal privado de Discord** y las restaura solo al arrancar:
-1. Crea un canal privado (p. ej. `#bot-backups`) donde solo vea el bot (permisos: ver canal, enviar mensajes,
-   adjuntar archivos, leer historial).
-2. Copia su ID (modo desarrollador → clic derecho → *Copiar ID del canal*).
-3. En Render → *Environment* añade `BACKUP_CHANNEL_ID` con ese ID.
-4. Comprueba con `/admin backup`.
-
-Opcional: `ERROR_LOG_CHANNEL_ID` (canal privado donde el bot avisa de arranques y errores). Los IDs de los
-canales del servidor (`WELCOME_CHANNEL_ID`, `BOT_COMMANDS_CHANNEL_ID`, `CHAT_GENERAL_CHANNEL_ID`,
-`ROLES_CHANNEL_ID`, `INTRO_CHANNEL_ID`) también se pueden cambiar por variables de entorno.
-
-Seguridad y anuncios (opcionales): `MOD_LOG_CHANNEL_ID` (avisos de raids y spam; si no, usa `ERROR_LOG_CHANNEL_ID`),
-`ANNOUNCE_CHANNEL_ID` (canal por defecto de eventos y anuncios) y `ENABLE_MEMBERS_INTENT=1` (recibir las
-entradas por evento; exige activar *Server Members Intent* en el portal de Discord, si no, el bot arranca igual sin él).
-Todo esto también se puede configurar desde Discord con `/seguridad` y `/evento canal_anuncios`.
-
+El disco de Render gratis se borra en cada despliegue. El bot guarda copias de la base de datos en `#bot-backups`
+y las restaura solo al arrancar (en Render localiza el canal por su nombre; en local nunca lo usa, para no pisarlas).
 Se sube una copia cada 5 min (solo si hubo cambios) y otra al apagarse; se conservan las últimas 10
-(`BACKUP_INTERVAL_MIN`, `BACKUP_KEEP`). **No pongas `BACKUP_CHANNEL_ID` en tu `.env` local**: el bot local y
-el de Render se pisarían las copias. Un despliegue puede perder como mucho los cambios de los últimos minutos.
+(`BACKUP_INTERVAL_MIN`, `BACKUP_KEEP`). Un despliegue puede perder como mucho los cambios de los últimos minutos.
+Comprueba con `/admin backup`.
+
+Variables de entorno opcionales (todo lo anterior también se puede forzar por ID): `BACKUP_CHANNEL_ID`,
+`ERROR_LOG_CHANNEL_ID`, `MOD_LOG_CHANNEL_ID`, `ANNOUNCE_CHANNEL_ID`, `WELCOME_CHANNEL_ID`, `BOT_COMMANDS_CHANNEL_ID`,
+`CHAT_GENERAL_CHANNEL_ID`, `ROLES_CHANNEL_ID`, `INTRO_CHANNEL_ID` y `ENABLE_MEMBERS_INTENT=1` (recibir las entradas por
+evento; exige activar *Server Members Intent* en el portal de Discord; si no está activado, el bot arranca igual sin él).
+**No pongas `BACKUP_CHANNEL_ID` en tu `.env` local**: el bot local y el de Render se pisarían las copias.
 
 ## Comandos
 | Categoría | Comandos |
@@ -48,5 +49,5 @@ el de Render se pisarían las copias. Un despliegue puede perder como mucho los 
 | Mascotas | `/cazar` `/mascota …` `/equipo …` `/intercambio` |
 | Gratis | `/trivia` `/adivina` `/ppt` |
 | Servidor | `/eventos` · staff: `/evento crear/cancelar/canal_anuncios` `/anuncio` `/seguridad estado/configurar/canal_logs/probar/terminar_raid/liberar` |
-| Admin | `/admin monedas` `/admin objeto` `/admin evento` `/admin backup` |
+| Admin | `/admin monedas` `/admin objeto` `/admin evento` `/admin backup` `/admin configurar` |
 | Ayuda | `/ayuda` |

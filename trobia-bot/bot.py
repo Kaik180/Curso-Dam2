@@ -208,10 +208,11 @@ class TrobiaBot(commands.Bot):
 
     async def post_log(self, embed: discord.Embed):
         """Publica un embed en el canal de logs (si está configurado). Nunca lanza excepciones."""
-        if not config.ERROR_LOG_CHANNEL_ID:
+        ch_id = config.ERROR_LOG_CHANNEL_ID or int(self.db.get_setting("log_channel", "0") or 0)
+        if not ch_id:
             return
         try:
-            ch = self.get_channel(config.ERROR_LOG_CHANNEL_ID) or await self.fetch_channel(config.ERROR_LOG_CHANNEL_ID)
+            ch = self.get_channel(ch_id) or await self.fetch_channel(ch_id)
             await ch.send(embed=embed)
         except Exception as e:  # noqa: BLE001
             print(f"⚠️ No pude escribir en el canal de logs: {e}")
@@ -259,7 +260,13 @@ def main():
         sys.exit(1)
     ensure_single_instance()
     # Antes de abrir la BD: si el disco está vacío (Render), recupera la última copia de Discord.
-    restore_status = backup.restore_if_missing(config.DB_PATH, config.TOKEN, config.BACKUP_CHANNEL_ID)
+    # En Render no hace falta BACKUP_CHANNEL_ID: se usa el canal privado "bot-backups" si existe
+    # (se crea con /admin configurar). En local no se autodescubre para no pisar las copias de Render.
+    lookup_ok = True
+    if not config.BACKUP_CHANNEL_ID and os.getenv("RENDER"):
+        config.BACKUP_CHANNEL_ID, lookup_ok = backup.find_channel_by_name(config.TOKEN, config.GUILD_ID)
+    restore_status = (backup.restore_if_missing(config.DB_PATH, config.TOKEN, config.BACKUP_CHANNEL_ID)
+                      if lookup_ok else "failed")
     use_members = config.ENABLE_MEMBERS_INTENT
     while True:
         bot = TrobiaBot(restore_status, members_intent=use_members)

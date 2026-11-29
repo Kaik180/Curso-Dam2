@@ -29,6 +29,7 @@ log = logging.getLogger("trobia.backup")
 
 API = "https://discord.com/api/v10"
 USER_AGENT = "DiscordBot (https://github.com/Kaik180/Curso-Dam2, 1.0)"
+CHANNEL_NAME = "bot-backups"
 PREFIX = "trobia-backup-"
 SUFFIX = ".db.gz"
 
@@ -76,6 +77,19 @@ def _valid_sqlite(path: str) -> bool:
             conn.close()
     except sqlite3.Error:
         return False
+
+
+def find_channel_by_name(token: str, guild_id: int, name: str = CHANNEL_NAME) -> tuple[int, bool]:
+    """Busca un canal de texto por nombre. Devuelve (id, consulta_ok); id 0 si no existe."""
+    try:
+        chans = json.loads(_http_get(f"{API}/guilds/{guild_id}/channels", token))
+    except Exception as e:  # noqa: BLE001
+        print(f"⚠️ Backup: no pude listar los canales del servidor ({e}).")
+        return 0, False
+    for c in chans:
+        if c.get("type") == 0 and c.get("name") == name:
+            return int(c["id"]), True
+    return 0, True
 
 
 def restore_if_missing(db_path: str, token: str, channel_id: int) -> str:
@@ -167,6 +181,14 @@ class BackupManager:
         if not self._loop.is_running():
             self._loop.start()
         print(f"💾 Backup activo: canal {self.channel_id}, cada {self._loop.minutes:g} min, últimas {self.keep} copias.")
+
+    def activate(self, channel_id: int):
+        """Activa las copias en caliente (tras crear el canal con /admin configurar)."""
+        self.channel_id = channel_id
+        self.status = "empty"      # primera copia: se sube sin esperar a que haya cambios
+        self._last_changes = None
+        self.enabled = True
+        self.start()
 
     def stop(self):
         if self._loop.is_running():

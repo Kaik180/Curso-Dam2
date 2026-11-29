@@ -105,9 +105,12 @@ class Security(commands.Cog):
     def guild(self) -> Optional[discord.Guild]:
         return self.bot.get_guild(config.GUILD_ID)
 
+    def log_channel_id(self) -> int:
+        return (int(self.db.get_setting("sec_log_channel", "0") or 0) or config.MOD_LOG_CHANNEL_ID
+                or config.ERROR_LOG_CHANNEL_ID or int(self.db.get_setting("log_channel", "0") or 0))
+
     async def log(self, embed: discord.Embed, ping: bool = False):
-        ch_id = int(self.db.get_setting("sec_log_channel", "0") or 0) or config.MOD_LOG_CHANNEL_ID \
-            or config.ERROR_LOG_CHANNEL_ID
+        ch_id = self.log_channel_id()
         if not ch_id:
             print(f"🛡️ {embed.title}: {embed.description}")
             return
@@ -310,7 +313,7 @@ class Security(commands.Cog):
             return
         c = self.cfg()
         on = lambda b: "🟢 activado" if b else "⚫ desactivado"  # noqa: E731
-        log_id = int(self.db.get_setting("sec_log_channel", "0") or 0) or config.MOD_LOG_CHANNEL_ID or config.ERROR_LOG_CHANNEL_ID
+        log_id = self.log_channel_id()
         raid = (f"🔴 **MODO RAID** hasta <t:{int(self.raid_until)}:R>" if self.raid_active else "🟢 Normal")
         e = discord.Embed(title="🛡️ Seguridad del servidor", color=config.COLOR_ERROR if self.raid_active else config.COLOR_MAIN)
         e.add_field(name="Estado", value=raid, inline=False)

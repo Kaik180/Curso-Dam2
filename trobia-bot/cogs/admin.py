@@ -484,6 +484,90 @@ class Admin(commands.Cog):
                 ephemeral=True,
             )
 
+    @admin.command(name="configurar", description="Crea los canales privados del bot y deja logs, copias y anuncios configurados ⚙️")
+    async def configurar(self, interaction: discord.Interaction):
+        guild, me = interaction.guild, interaction.guild.me
+        if not interaction.user.guild_permissions.administrator:
+            await interaction.response.send_message(embed=error_embed("Solo un administrador puede usar esto."), ephemeral=True)
+            return
+        if not me.guild_permissions.manage_channels:
+            await interaction.response.send_message(embed=error_embed(
+                "Necesito el permiso **Gestionar canales** para crear los canales privados."), ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True)
+        report: list[str] = []
+        private = {
+            guild.default_role: discord.PermissionOverwrite(view_channel=False),
+            me: discord.PermissionOverwrite(view_channel=True, send_messages=True, embed_links=True,
+                                            attach_files=True, read_message_history=True, manage_messages=True),
+        }
+
+        async def private_channel(name: str, topic: str) -> Optional[discord.TextChannel]:
+            """Devuelve el canal privado `name`, creándolo si no existe. None si existe pero es visible para todos."""
+            ch = discord.utils.get(guild.text_channels, name=name)
+            if ch is not None:
+                if ch.overwrites_for(guild.default_role).view_channel is not False and \
+                        not (ch.category and ch.category.overwrites_for(guild.default_role).view_channel is False):
+                    report.append(f"⚠️ **#{name}** ya existe pero lo puede ver cualquiera: ocúltalo a @everyone y repite el comando.")
+                    return None
+                report.append(f"♻️ {ch.mention} ya existía (privado).")
+                return ch
+            cat = discord.utils.get(guild.categories, name="🤖 Bot (privado)")
+            if cat is None:
+                cat = await guild.create_category("🤖 Bot (privado)", overwrites=private, reason="Configuración del bot")
+            ch = await guild.create_text_channel(name, category=cat, topic=topic, overwrites=private,
+                                                 reason="Configuración del bot")
+            report.append(f"✅ Creado {ch.mention} (privado).")
+            return ch
+
+        try:
+            logs = await private_channel("bot-logs", "Avisos del bot: arranques, errores, raids y spam. Solo staff.")
+            backups = await private_channel("bot-backups", "Copias automáticas de la base de datos. NO compartir: contiene todos los datos.")
+        except discord.HTTPException as e:
+            await interaction.followup.send(embed=error_embed(f"No pude crear los canales: {e}"), ephemeral=True)
+            return
+
+        if logs:
+            self.db.set_setting("log_channel", logs.id)
+            if not int(self.db.get_setting("sec_log_channel", "0") or 0):
+                self.db.set_setting("sec_log_channel", logs.id)
+            report.append(f"🛡️ Errores y avisos de seguridad → {logs.mention}.")
+            try:
+                await logs.send(embed=discord.Embed(
+                    title="⚙️ Bot configurado",
+                    description="Aquí llegarán los arranques, errores, raids y spam.", color=config.COLOR_OK))
+            except discord.HTTPException:
+                report.append("⚠️ No pude escribir en el canal de logs; revisa mis permisos.")
+        if backups:
+            mgr = self.bot.backups
+            if mgr.enabled and mgr.channel_id != backups.id:
+                report.append(f"💾 Las copias ya usan otro canal (<#{mgr.channel_id}>); no lo cambio.")
+            else:
+                if not mgr.enabled:
+                    mgr.activate(backups.id)
+                ok = await mgr.backup("configuración", force=True)
+                report.append("💾 Copias de seguridad activas; primera copia " + ("subida ✅" if ok else
+                              f"**falló**: `{mgr.last_error or 'error'}`"))
+
+        if not int(self.db.get_setting("announce_channel", "0") or 0) and not config.ANNOUNCE_CHANNEL_ID:
+            for ch in guild.text_channels:
+                if any(k in ch.name.lower() for k in ("anuncio", "announce", "novedades", "noticias")) \
+                        and ch.overwrites_for(guild.default_role).view_channel is not False:
+                    self.db.set_setting("announce_channel", ch.id)
+                    report.append(f"📢 Eventos y anuncios → {ch.mention} (detectado por el nombre).")
+                    break
+            else:
+                report.append("📢 No encontré un canal de anuncios: usa `/evento canal_anuncios` (si no, se publica donde ejecutes el comando).")
+        else:
+            report.append("📢 El canal de anuncios ya estaba configurado.")
+
+        report.append("🛡️ Anti-raid y anti-spam: activos con los valores por defecto (`/seguridad estado`).")
+        if not self.bot.intents.members:
+            report.append("ℹ️ Detección de entradas por mensaje de sistema. Para más fiabilidad: activa *Server Members Intent* "
+                          "en el portal y pon `ENABLE_MEMBERS_INTENT=1` en Render.")
+        await interaction.followup.send(embed=discord.Embed(
+            title="⚙️ Configuración del servidor", description="\n".join(report), color=config.COLOR_OK), ephemeral=True)
+
     @admin.command(name="publicar_guia", description="Publica el panel interactivo permanente de la Guía en un canal 📚")
     @app_commands.describe(canal="Canal donde publicar la guía interactiva")
     async def publicar_guia(self, interaction: discord.Interaction, canal: Optional[discord.TextChannel] = None):
