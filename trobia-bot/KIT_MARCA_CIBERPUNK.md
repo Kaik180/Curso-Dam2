@@ -1,6 +1,11 @@
-# 🔴 Kit de marca NEXUS · estilo ciberpunk corporativo
+# 🔷 Kit de marca KIZUNA · estilo ciberpunk corporativo (cian)
 
-Imágenes en `assets/brand/` (se regeneran con `python tools/make_brand.py`, solo desarrollo, necesita Pillow).
+Imágenes en `assets/brand/`. Se regeneran con otro nombre o color (solo desarrollo, necesita Pillow):
+```bash
+python tools/make_brand.py --name KIZUNA --color cian
+python tools/make_brand.py --compare          # hoja con 6 colores para elegir
+```
+`--color` acepta `rojo`, `cian`, `magenta`, `violeta`, `verde`, `ámbar`, un hex (`#00C8FF`) o `R,G,B`.
 
 | Archivo | Para qué |
 |---|---|
@@ -10,7 +15,7 @@ Imágenes en `assets/brand/` (se regeneran con `python tools/make_brand.py`, sol
 | `tiktok_portada_1080x1920.jpg` | Plantilla vertical para portadas y fondo de vídeos |
 | `anuncio_actualizacion.jpg` | Vista previa de la tarjeta del anuncio de abajo |
 
-> **Sobre "estilo Arasaka":** Arasaka es una marca ficticia de CD Projekt Red. Este kit toma la *estética* (rojo y negro,
+> **Sobre "estilo Arasaka":** Arasaka es una marca ficticia de CD Projekt Red. Este kit toma la *estética* (negro y neón,
 > corporación distópica, HUD, skyline) con **logotipo y nombre propios**. No uses el nombre "Arasaka", sus kanji ni su logo
 > en el servidor o en TikTok: puede acarrear reportes por suplantación de marca.
 
@@ -22,7 +27,7 @@ Ejecuta **`/anuncio`**, elige el tipo **Actualización**, el canal de anuncios y
 
 **Título**
 ```
-NEXUS se actualiza: todo lo nuevo
+KIZUNA se actualiza: todo lo nuevo
 ```
 
 **Mensaje** (el primer párrafo sale en la tarjeta; la lista completa va en el mensaje)
@@ -45,15 +50,22 @@ Pruébalo todo en <#1565494754006007808> y cuéntanos qué te parece.
 
 ## 2. Identidad del servidor
 
-**Nombre** (elige uno; el primero es el recomendado porque conserva la marca NEXUS)
-1. `NEXUS // Cyber Lounge & Gaming`
-2. `NEXUS CORP ▪ Social & Gaming`
-3. `NEXUS.NET | Netrunners & Gaming`
-4. `N3XUS // Cyber Lounge`
+**Nombre elegido: `KIZUNA`** (絆, *kizuna*): en japonés, el vínculo o lazo que une a las personas. Encaja con una
+comunidad de amigos y con la estética ciberpunk japonesa. Nombre completo del servidor:
+`KIZUNA // Cyber Lounge & Gaming`.
 
-**Paleta**: negro `#08080C` · rojo `#E21A28` · rojo claro `#FF463C` · blanco `#F4F6FA` · cian de acento `#00E8FF` (solo detalles).
+Alternativas con significado, por si prefieres otra (se regenera con un comando):
+- `LUMEN` — unidad de luz: "luz en la red".
+- `AURORA` — el amanecer: empezar de nuevo, juntos.
+- `NAKAMA` — compañeros de confianza (muy usado en otros servidores).
+- Si prefieres mantener `NEXUS`: `NEXUS // Cyber Lounge & Gaming`.
+
+**Paleta**: negro `#08080C` · cian `#00C8FF` · cian claro `#4DD9FF` · blanco `#F4F6FA` · rosa neón `#FF3C78` (solo detalles, aberración cromática).
 **Tipografía**: Inter Black con mucho espaciado entre letras, textos pequeños en mayúsculas con `//`.
 **Tono**: corporativo distópico con humor ("ACCESS GRANTED", "SECTOR 01", "NETRUNNER").
+
+> Si adoptas el nombre nuevo, hay textos del bot que aún dicen NEXUS (bienvenida, estados, ayuda). Avísame y los cambio
+> todos a la vez para que no queden mezclados.
 
 **Cómo aplicarlo** (Ajustes del servidor → Resumen): nombre e icono (`icono_servidor_512.png`). El **banner**
 (`banner_servidor_960x540.jpg`) necesita **Nivel 2 de boosts**, y el fondo de invitación (`banner_servidor_1920x1080.jpg`)
@@ -72,7 +84,7 @@ las copias por ese nombre) y deja la palabra *anuncios* en el canal de anuncios.
 | `🤖 Bot (privado)` | `bot-logs` · `bot-backups` (los crea `/admin configurar`) |
 
 ### Roles (propuesta)
-`◤ CORPO` (admins, rojo) · `◤ SEGURIDAD` (moderación, cian) · `◤ FIXER` (organiza eventos) ·
+`◤ CORPO` (admins, cian) · `◤ SEGURIDAD` (moderación, rosa neón) · `◤ FIXER` (organiza eventos) ·
 `NETRUNNER` (miembros) · `ACCESO RESTRINGIDO` (nuevos, sin permisos hasta leer las normas).
 
 ---
@@ -81,8 +93,8 @@ las copias por ese nombre) y deja la palabra *anuncios* en el canal de anuncios.
 
 **Qué no puedo hacer yo:** crear la cuenta (pide tu email o teléfono y verificación). Pasos:
 1. Descarga TikTok → *Registrarse* con el email del servidor (no el personal).
-2. Usuario (comprueba que esté libre): `@nexus.cyberlounge`, `@nexusnet.es` o `@nexus.gg.es`.
-3. Foto: `tiktok_avatar_400.png`. Nombre visible: `NEXUS // Cyber Lounge`.
+2. Usuario (comprueba que esté libre): `@kizuna.cyberlounge`, `@kizunanet.es` o `@kizuna.gg.es`.
+3. Foto: `tiktok_avatar_400.png`. Nombre visible: `KIZUNA // Cyber Lounge`.
 4. *Perfil → Menú → Cuenta → Cambiar a cuenta de empresa* (categoría Videojuegos): permite poner el enlace de Discord
    en la bio desde el primer día, y obliga a usar música de la Biblioteca de música comercial.
 5. Bio (80 caracteres): `Comunidad gamer 🇪🇸 Bot RPG propio · Eventos · Cero toxicidad ⚡ Entra 👇`
@@ -108,7 +120,7 @@ Hashtags: `#discord #comunidadgamer #gamingespañol #discordserver #trobimons #c
 **Guion modelo (vídeo 1, 15 s)**
 - 0–2 s, texto grande: «Tengo UN orbe y quiero un legendario».
 - 2–10 s: grabación de `/cazar`, tensión, resultado.
-- 10–15 s: «Entra en NEXUS, el bot es gratis. Enlace en la bio».
+- 10–15 s: «Entra en KIZUNA, el bot es gratis. Enlace en la bio».
 
 **Consejos:** no uses datos de miembros sin permiso (nombres, avatares); pide permiso para enseñar presentaciones;
 fija un vídeo de bienvenida; responde cada comentario las primeras 2 h; enlaza con `/invitar` para premiar a quien traiga gente.

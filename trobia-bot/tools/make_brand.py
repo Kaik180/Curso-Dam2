@@ -16,10 +16,41 @@ sys.path.insert(0, ROOT)
 import cards  # noqa: E402  (reutiliza las fuentes empaquetadas)
 
 OUT = os.environ.get("BRAND_OUT", os.path.join(ROOT, "assets", "brand"))
-RED, RED_L, RED_D = (226, 26, 40), (255, 70, 60), (120, 8, 18)
-CYAN = (0, 232, 255)
 INK = (8, 8, 12)
 WHITE = (244, 246, 250)
+CYAN = (0, 232, 255)
+PAL: dict = {}
+RED = RED_L = RED_D = (0, 0, 0)   # se rellenan en set_palette() (nombre histórico: color de acento)
+NAME = "NEXUS"
+
+
+def _mix(a, b, t):
+    return tuple(int(a[i] * (1 - t) + b[i] * t) for i in range(3))
+
+
+def parse_color(text: str):
+    t = text.strip().lstrip("#")
+    return tuple(int(t[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def set_palette(rgb):
+    """Deriva toda la paleta a partir de un color de acento."""
+    global RED, RED_L, RED_D, PAL
+    RED = tuple(rgb)
+    RED_L = _mix(RED, (255, 255, 255), 0.30)
+    RED_D = _mix(RED, (0, 0, 0), 0.55)
+    # aberración cromática: el contraste del acento (cian salvo que el acento ya sea cian)
+    cyanish = rgb[2] > 180 and rgb[0] < 120
+    PAL = {
+        "bg_bot": _mix(RED, (0, 0, 0), 0.84), "glow_bg": _mix(RED, (0, 0, 0), 0.72),
+        "far": _mix((14, 10, 14), RED, 0.08), "win_far": RED + (90,), "win_mid": RED_L + (150,),
+        "rain": _mix(RED, (255, 255, 255), 0.5) + (40,), "hud": _mix(RED, (255, 255, 255), 0.55) + (255,),
+        "cut": _mix(RED, (0, 0, 0), 0.4) + (255,),
+        "chroma_a": (255, 60, 120) if cyanish else CYAN, "chroma_b": RED_L,
+    }
+
+
+set_palette((226, 26, 40))
 
 
 def font(size, weight="black"):
@@ -168,8 +199,8 @@ def wordmark(img, text, cx, cy, size, tracking):
         return layer
 
     chroma = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    chroma.alpha_composite(paint(CYAN + (170,), -off))
-    chroma.alpha_composite(paint((255, 0, 70, 190), off))
+    chroma.alpha_composite(paint(PAL["chroma_a"] + (170,), -off))
+    chroma.alpha_composite(paint(PAL["chroma_b"] + (190,), off))
     main = paint(WHITE + (255,), 0)
     # cortes horizontales desplazados
     rnd = random.Random(11)
@@ -187,9 +218,10 @@ def wordmark(img, text, cx, cy, size, tracking):
     return x, y, tw
 
 
-def banner(W=1920, H=1080, seed=7, title="NEXUS", subtitle="CYBER LOUNGE  //  GAMING"):
+def banner(W=1920, H=1080, seed=7, title=None, subtitle="CYBER LOUNGE  //  GAMING"):
+    title = title or NAME
     rnd = random.Random(seed)
-    img = vgrad((W, H), (5, 5, 9), (40, 7, 14))
+    img = vgrad((W, H), (5, 5, 9), PAL["bg_bot"])
     # polvo / estrellas
     d = ImageDraw.Draw(img, "RGBA")
     for _ in range(int(W * H / 9000)):
@@ -200,9 +232,9 @@ def banner(W=1920, H=1080, seed=7, title="NEXUS", subtitle="CYBER LOUNGE  //  GA
     sun(img, cx, cy, R)
     base = int(H * 0.80)
     skyline(img, rnd, base - int(H * 0.04), (int(H * 0.10), int(H * 0.28)), (int(W * 0.03), int(W * 0.07)),
-            (26, 12, 18, 255), None, (190, 40, 55, 90), 0.0012)
+            PAL["far"] + (255,), None, PAL["win_far"], 0.0012)
     skyline(img, rnd, base, (int(H * 0.08), int(H * 0.32)), (int(W * 0.03), int(W * 0.08)),
-            (13, 9, 14, 255), RED + (110,), (225, 50, 60, 150), 0.0009)
+            (13, 9, 14, 255), RED + (110,), PAL["win_mid"], 0.0009)
     tower(img, int(W * (0.79 if W > H else 0.74)), base, int(H * 0.62), (10, 7, 11, 255), RED_L + (230,))
     skyline(img, rnd, int(H * 0.92), (int(H * 0.06), int(H * 0.22)), (int(W * 0.04), int(W * 0.10)),
             (6, 6, 9, 255), RED + (190,), None, 0.0)
@@ -211,10 +243,13 @@ def banner(W=1920, H=1080, seed=7, title="NEXUS", subtitle="CYBER LOUNGE  //  GA
     rd = ImageDraw.Draw(rain)
     for _ in range(int(W * H / 12000)):
         rx, ry = rnd.randint(0, W), rnd.randint(0, H)
-        rd.line((rx, ry, rx - 6, ry + rnd.randint(20, 46)), fill=(255, 120, 130, rnd.randint(18, 50)), width=1)
+        rd.line((rx, ry, rx - 6, ry + rnd.randint(20, 46)), fill=PAL["rain"][:3] + (rnd.randint(18, 50),), width=1)
     img.alpha_composite(rain)
 
     size = int(W * (0.155 if W > H else 0.185))
+    probe = ImageDraw.Draw(img)
+    while size > 40 and tracked_width(probe, title, font(size), int(size * 0.10)) > W * 0.80:
+        size -= 4                      # los nombres largos se reducen para caber
     wordmark(img, title, cx, cy + int(R * 0.04), size, int(size * 0.10))
 
     d = ImageDraw.Draw(img, "RGBA")
@@ -236,7 +271,7 @@ def banner(W=1920, H=1080, seed=7, title="NEXUS", subtitle="CYBER LOUNGE  //  GA
     m = int(min(W, H) * 0.045)
     brackets(img, m, int(min(W, H) * 0.07), max(3, int(min(W, H) * 0.005)), RED + (255,))
     fh = font(int(min(W, H) * 0.016), "semibold")
-    tracked(d, m + int(W * 0.012), m + int(H * 0.012), "NX-NET // SECTOR 01", fh, (255, 150, 155, 255), 3)
+    tracked(d, m + int(W * 0.012), m + int(H * 0.012), f"{NAME[:6]}-NET // SECTOR 01", fh, PAL["hud"], 3)
     on = "ONLINE"
     onw = tracked_width(d, on, fh, 3)
     tracked(d, W - m - int(W * 0.012) - onw, m + int(H * 0.012), on, fh, WHITE + (255,), 3)
@@ -245,7 +280,7 @@ def banner(W=1920, H=1080, seed=7, title="NEXUS", subtitle="CYBER LOUNGE  //  GA
     barcode(d, m + int(W * 0.012), H - m - int(H * 0.05), int(W * 0.16), int(H * 0.028), rnd, RED + (210,))
     acc = "ACCESS GRANTED"
     aw = tracked_width(d, acc, fh, 4)
-    tracked(d, W - m - int(W * 0.012) - aw, H - m - int(H * 0.045), acc, fh, (255, 150, 155, 255), 4)
+    tracked(d, W - m - int(W * 0.012) - aw, H - m - int(H * 0.045), acc, fh, PAL["hud"], 4)
     scanlines(img)
     vignette(img)
     return img.convert("RGB")
@@ -255,7 +290,7 @@ def icon(size=1024):
     S = size * 2
     img = Image.new("RGBA", (S, S), INK + (255,))
     bg = Image.radial_gradient("L").resize((S, S)).point(lambda v: 255 - v)
-    glow_bg = Image.new("RGBA", (S, S), (70, 8, 16, 255))
+    glow_bg = Image.new("RGBA", (S, S), PAL["glow_bg"] + (255,))
     glow_bg.putalpha(bg.point(lambda v: int(v * 0.8)))
     img.alpha_composite(glow_bg)
     d = ImageDraw.Draw(img, "RGBA")
@@ -283,29 +318,82 @@ def icon(size=1024):
         dd.polygon([(x0 + dx, y0), (x0 + dx + d_w, y0), (x1 + dx, y1), (x1 + dx - d_w, y1)], fill=color)
 
     off = int(S * 0.009)
-    n_shape(-off, CYAN + (200,))
-    n_shape(off, (255, 0, 70, 220))
-    n_shape(0, WHITE + (255,))
+    initial = (NAME.strip()[:1] or "N").upper()
+
+    def letter(dx, color):
+        if initial == "N":
+            n_shape(dx, color)
+            return
+        fnt = font(int(S * 0.56))
+        dd = ImageDraw.Draw(img, "RGBA")
+        bbox = dd.textbbox((0, 0), initial, font=fnt)
+        dd.text((c - (bbox[0] + bbox[2]) / 2 + dx, c - (bbox[1] + bbox[3]) / 2), initial, font=fnt, fill=color)
+
+    letter(-off, PAL["chroma_a"] + (200,))
+    letter(off, PAL["chroma_b"] + (220,))
+    letter(0, WHITE + (255,))
     # cortes de plantilla
     dd = ImageDraw.Draw(img, "RGBA")
     for gy in (c - int(S * 0.045), c + int(S * 0.105)):
-        dd.rectangle((x0 - off * 3, gy, x1 + off * 3, gy + int(S * 0.012)), fill=(150, 18, 28, 255))
+        dd.rectangle((x0 - off * 3, gy, x1 + off * 3, gy + int(S * 0.012)), fill=PAL["cut"])
     scanlines(img, 22, 10)
     return img.resize((size, size), Image.Resampling.LANCZOS)
 
 
-def main():
-    os.makedirs(OUT, exist_ok=True)
+PALETTES = {
+    "rojo": (226, 26, 40), "cian": (0, 200, 255), "magenta": (255, 40, 150),
+    "violeta": (140, 90, 255), "verde": (50, 245, 120), "ambar": (255, 170, 20),
+}
+
+
+def build(out, small=False):
+    os.makedirs(out, exist_ok=True)
     ic = icon(1024)
-    ic.convert("RGB").save(os.path.join(OUT, "icono_servidor_1024.png"), optimize=True)
-    ic.resize((512, 512), Image.Resampling.LANCZOS).convert("RGB").save(os.path.join(OUT, "icono_servidor_512.png"), optimize=True)
-    ic.resize((400, 400), Image.Resampling.LANCZOS).convert("RGB").save(os.path.join(OUT, "tiktok_avatar_400.png"), optimize=True)
+    ic.convert("RGB").save(os.path.join(out, "icono_servidor_1024.png"), optimize=True)
+    ic.resize((512, 512), Image.Resampling.LANCZOS).convert("RGB").save(os.path.join(out, "icono_servidor_512.png"), optimize=True)
+    ic.resize((400, 400), Image.Resampling.LANCZOS).convert("RGB").save(os.path.join(out, "tiktok_avatar_400.png"), optimize=True)
     b = banner(1920, 1080)
-    b.save(os.path.join(OUT, "banner_servidor_1920x1080.jpg"), quality=92, subsampling=0, optimize=True)
-    b.resize((960, 540), Image.Resampling.LANCZOS).save(os.path.join(OUT, "banner_servidor_960x540.jpg"), quality=92, optimize=True)
-    banner(1080, 1920, seed=9, subtitle="CYBER LOUNGE // GAMING").save(
-        os.path.join(OUT, "tiktok_portada_1080x1920.jpg"), quality=92, subsampling=0, optimize=True)
-    print("OK ->", OUT)
+    b.save(os.path.join(out, "banner_servidor_1920x1080.jpg"), quality=92, subsampling=0, optimize=True)
+    b.resize((960, 540), Image.Resampling.LANCZOS).save(os.path.join(out, "banner_servidor_960x540.jpg"), quality=92, optimize=True)
+    banner(1080, 1920, seed=9).save(os.path.join(out, "tiktok_portada_1080x1920.jpg"), quality=92, subsampling=0, optimize=True)
+
+
+def compare(out):
+    """Hoja con el banner y el icono en cada color, para elegir."""
+    os.makedirs(out, exist_ok=True)
+    cw, ch, cols = 640, 360, 2
+    names = list(PALETTES)
+    rows = (len(names) + cols - 1) // cols
+    sheet = Image.new("RGB", (cols * cw + (cols + 1) * 20, rows * (ch + 46) + 20), (14, 14, 18))
+    d = ImageDraw.Draw(sheet)
+    for i, key in enumerate(names):
+        set_palette(PALETTES[key])
+        b = banner(1920, 1080).resize((cw, ch), Image.Resampling.LANCZOS)
+        ic = icon(256).resize((120, 120), Image.Resampling.LANCZOS)
+        b.paste(ic, (18, ch - 138))
+        x, y = 20 + (i % cols) * (cw + 20), 20 + (i // cols) * (ch + 46)
+        sheet.paste(b, (x, y))
+        d.text((x, y + ch + 8), f"{i + 1}. {key.upper()}  #{'%02X%02X%02X' % PALETTES[key]}", font=font(20, "bold"), fill=WHITE)
+    sheet.save(os.path.join(out, "colores_opciones.jpg"), quality=92)
+
+
+def main():
+    global NAME
+    import argparse
+    ap = argparse.ArgumentParser(description="Genera el kit de marca (icono, banners, TikTok).")
+    ap.add_argument("--name", default="NEXUS", help="Nombre que aparece en banner e icono (la inicial)")
+    ap.add_argument("--color", default="226,26,40", help="Color de acento: #RRGGBB, 'R,G,B' o un nombre: " + ", ".join(PALETTES))
+    ap.add_argument("--out", default=OUT)
+    ap.add_argument("--compare", action="store_true", help="Solo genera la hoja de colores")
+    a = ap.parse_args()
+    NAME = a.name.strip().upper()
+    if a.compare:
+        compare(a.out)
+    else:
+        c = a.color.strip().lower()
+        set_palette(PALETTES[c] if c in PALETTES else (tuple(int(v) for v in c.split(",")) if "," in c else parse_color(c)))
+        build(a.out)
+    print("OK ->", a.out)
 
 
 if __name__ == "__main__":
