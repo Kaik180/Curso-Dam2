@@ -1366,6 +1366,171 @@ def _sparkle(img, x, y, size, col, alpha=200):
     _icon(img, "sparkle", x, y, size, (*col[:3], alpha))
 
 
+
+def _bevel(img, x, y, w, h):
+    """Relieve de un panel: brillo superior, filo de luz arriba y arista oscura abajo."""
+    gh = max(8, int(h * 0.42))
+    _rr(img, (x + 3, y + 3, x + w - 3, y + gh), 15, fill=_grad((w - 6, gh - 3), (255, 255, 255, 24), (255, 255, 255, 0), "v"))
+    _line(img, (x + 18, y + 1), (x + w - 18, y + 1), (255, 255, 255, 70), 1)
+    _line(img, (x + 18, y + h - 2), (x + w - 18, y + h - 2), (0, 0, 0, 120), 2)
+
+
+# ---- Efecto 3D de la tarjeta de presentación ------------------------------------------
+def _solve_linear(A, B):
+    """Resuelve A·x = B por eliminación gaussiana (8x8, sin numpy)."""
+    n = len(B)
+    M = [row[:] + [B[i]] for i, row in enumerate(A)]
+    for c in range(n):
+        piv = max(range(c, n), key=lambda r: abs(M[r][c]))
+        M[c], M[piv] = M[piv], M[c]
+        for r in range(c + 1, n):
+            f = M[r][c] / M[c][c]
+            for k in range(c, n + 1):
+                M[r][k] -= f * M[c][k]
+    x = [0.0] * n
+    for r in range(n - 1, -1, -1):
+        x[r] = (M[r][n] - sum(M[r][k] * x[k] for k in range(r + 1, n))) / M[r][r]
+    return x
+
+
+def _persp_coeffs(src_quad, dst_quad):
+    """Coeficientes para Image.transform(PERSPECTIVE): mapean píxeles de salida (dst) a la imagen origen (src)."""
+    A, B = [], []
+    for (X, Y), (x, y) in zip(dst_quad, src_quad):
+        A.append([X, Y, 1, 0, 0, 0, -x * X, -x * Y])
+        B.append(x)
+        A.append([0, 0, 0, X, Y, 1, -y * X, -y * Y])
+        B.append(y)
+    return _solve_linear(A, B)
+
+
+def _orbit(img, cx, cy, rx, ry, angle, col, alpha, width=2, sat_t=None, sat_r=7):
+    """Órbita elíptica inclinada, con un satélite sombreado opcional (sat_t = posición 0..1 en la órbita)."""
+    pad = 14
+    w, h = int(2 * rx) + 2 * pad, int(2 * rx) + 2 * pad
+    lay = Image.new("RGBA", (w * 2, h * 2), (0, 0, 0, 0))
+    d = ImageDraw.Draw(lay)
+    c = (w, h)
+    d.ellipse((c[0] - rx * 2, c[1] - ry * 2, c[0] + rx * 2, c[1] + ry * 2), outline=(*col, alpha), width=width * 2)
+    sat = None
+    if sat_t is not None:
+        a = sat_t * 2 * math.pi
+        sx, sy = c[0] + math.cos(a) * rx * 2, c[1] + math.sin(a) * ry * 2
+        sat = (sx, sy)
+        r2 = sat_r * 2
+        d.ellipse((sx - r2, sy - r2, sx + r2, sy + r2), fill=(*_lighten(col, 0.25), 255))
+        d.ellipse((sx - r2 * 0.55, sy - r2 * 0.6, sx - r2 * 0.05, sy - r2 * 0.1), fill=(255, 255, 255, 230))
+    lay = lay.rotate(angle, resample=Image.Resampling.BICUBIC, center=c)
+    lay = lay.resize((w, h), Image.Resampling.LANCZOS)
+    if sat is not None:
+        halo = Image.new("RGBA", lay.size, (0, 0, 0, 0))
+        a = math.radians(-angle)
+        # posición del satélite tras rotar (centro de la capa = (w/2, h/2) en escala 1x)
+        ux, uy = (sat[0] - c[0]) / 2, (sat[1] - c[1]) / 2
+        px_, py_ = w / 2 + ux * math.cos(a) - uy * math.sin(a), h / 2 + ux * math.sin(a) + uy * math.cos(a)
+        ImageDraw.Draw(halo).ellipse((px_ - sat_r * 2, py_ - sat_r * 2, px_ + sat_r * 2, py_ + sat_r * 2), fill=(*col, 150))
+        lay.alpha_composite(halo.filter(ImageFilter.GaussianBlur(sat_r)))
+    img.alpha_composite(lay, (int(cx - w / 2), int(cy - h / 2)))
+
+
+def _glass_sphere(img, cx, cy, rad):
+    """Da volumen de esfera de cristal a un avatar circular: sombra en el borde, reflejo y brillo."""
+    size = rad * 2
+    ss = 3
+    lay = Image.new("RGBA", (size * ss, size * ss), (0, 0, 0, 0))
+    rim = Image.radial_gradient("L").resize((size * ss, size * ss)).point(lambda v: int(max(0, v - 130) * 1.6))
+    shade = Image.new("RGBA", lay.size, (0, 0, 10, 0))
+    shade.putalpha(rim)
+    lay.alpha_composite(shade)
+    d = ImageDraw.Draw(lay)
+    hl = Image.new("RGBA", lay.size, (0, 0, 0, 0))
+    ImageDraw.Draw(hl).ellipse((size * ss * 0.16, size * ss * 0.08, size * ss * 0.74, size * ss * 0.46), fill=(255, 255, 255, 70))
+    lay.alpha_composite(hl.filter(ImageFilter.GaussianBlur(size * ss * 0.03)))
+    d.arc((size * ss * 0.06, size * ss * 0.06, size * ss * 0.94, size * ss * 0.94), 200, 275, fill=(255, 255, 255, 140), width=max(2, size * ss // 40))
+    lay = lay.resize((size, size), Image.Resampling.LANCZOS)
+    mask = Image.new("L", (size * ss, size * ss), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, size * ss - 1, size * ss - 1), fill=255)
+    lay.putalpha(ImageChops.multiply(lay.getchannel("A"), mask.resize((size, size), Image.Resampling.LANCZOS)))
+    img.alpha_composite(lay, (cx - rad, cy - rad))
+
+
+def _to_3d(flat: Image.Image, accent) -> Image.Image:
+    """Convierte la tarjeta plana en una losa con grosor, inclinada con perspectiva, con brillo y reflejo."""
+    W0, H0 = flat.size
+    m = 10                                                  # margen del marco dentro del lienzo plano
+    card = flat.crop((m, m, W0 - m, H0 - m)).convert("RGBA")
+    cw, ch = card.size
+    radius = 30
+    mask = _clip_rr(card.size, (0, 0, cw, ch), radius)
+
+    # brillo diagonal (reflejo de luz sobre el cristal)
+    gloss = Image.new("RGBA", card.size, (0, 0, 0, 0))
+    gd = ImageDraw.Draw(gloss)
+    gd.polygon([(cw * 0.58, 0), (cw * 0.80, 0), (cw * 0.42, ch), (cw * 0.20, ch)], fill=(255, 255, 255, 14))
+    gd.polygon([(cw * 0.83, 0), (cw * 0.87, 0), (cw * 0.49, ch), (cw * 0.45, ch)], fill=(255, 255, 255, 22))
+    gloss = gloss.filter(ImageFilter.GaussianBlur(5))
+    card.alpha_composite(gloss)
+    card.putalpha(mask)
+
+    # grosor: copias oscuras desplazadas detrás de la tarjeta
+    T = 16
+    sw, sh = cw + T, ch + T
+    slab = Image.new("RGBA", (sw, sh), (0, 0, 0, 0))
+    for k in range(T, 0, -1):
+        t = k / T
+        col = _mix(_darken(accent, 0.55), (6, 8, 14), t)
+        edge = Image.new("RGBA", (cw, ch), col + (255,))
+        edge.putalpha(mask)
+        slab.alpha_composite(edge, (k, k))
+    slab.alpha_composite(card, (0, 0))
+
+    # escena
+    mx, top, gap = 52, 34, 8
+    refl_h = int(ch * 0.20)
+    CW, CH = sw + 2 * mx, top + sh + gap + refl_h + 16
+    bg = _grad((CW, CH), (8, 10, 18), (15, 18, 30), "v")
+    glow = Image.new("RGBA", (CW // 2, CH // 2), (0, 0, 0, 0))
+    ImageDraw.Draw(glow).ellipse((CW * 0.06 // 2, CH * 0.22 // 2, CW * 0.94 // 2, CH * 0.92 // 2), fill=(*accent, 95))
+    bg.alpha_composite(glow.filter(ImageFilter.GaussianBlur(60)).resize((CW, CH), Image.Resampling.BILINEAR))
+    d = ImageDraw.Draw(bg, "RGBA")
+    horizon = top + sh + gap + 6
+    for i in range(-12, 13):                                   # suelo con rejilla en perspectiva
+        d.line((CW / 2 + i * 38, horizon, CW / 2 + i * 120, CH), fill=(*accent, 13), width=1)
+    for j in range(1, 8):
+        yy = horizon + (CH - horizon) * (j / 7) ** 1.7
+        d.line((0, yy, CW, yy), fill=(*accent, 11), width=1)
+
+    # perspectiva: el lado derecho se aleja un poco
+    far = 0.965
+    dst = [(mx, top), (mx + sw * far, top + sh * 0.03), (mx + sw * far, top + sh * 0.97), (mx, top + sh)]
+    quad_src = [(0, 0), (sw, 0), (sw, sh), (0, sh)]
+    coeffs = _persp_coeffs(quad_src, dst)
+
+    # sombra proyectada
+    shadow = Image.new("RGBA", (CW, CH), (0, 0, 0, 0))
+    ImageDraw.Draw(shadow).ellipse((mx + sw * 0.05, top + sh * 0.93, mx + sw * 0.95, top + sh * 1.07 + 10), fill=(*accent, 130))
+    bg.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(26)))
+
+    # reflejo en el suelo
+    flipped = slab.transpose(Image.Transpose.FLIP_TOP_BOTTOM).crop((0, 0, sw, int(refl_h / 0.95)))
+    rq_src = [(0, 0), (sw, 0), (sw, flipped.height), (0, flipped.height)]
+    rdst = [(mx, top + sh + gap), (mx + sw * far, top + sh * 0.97 + gap), (mx + sw * far, top + sh * 0.97 + gap + refl_h * 0.97),
+            (mx, top + sh + gap + refl_h)]
+    refl = flipped.transform((CW, CH), Image.Transform.PERSPECTIVE, _persp_coeffs(rq_src, rdst), Image.Resampling.BICUBIC)
+    fade_l = Image.new("L", (CW, CH), 0)
+    fd = ImageDraw.Draw(fade_l)
+    y0 = int(top + sh + gap)
+    for yy in range(y0, min(CH, y0 + refl_h + 4)):
+        fd.line((0, yy, CW, yy), fill=int(80 * max(0.0, 1 - (yy - y0) / max(1, refl_h)) ** 1.6))
+    refl.putalpha(ImageChops.multiply(refl.getchannel("A"), fade_l))
+    bg.alpha_composite(refl.filter(ImageFilter.GaussianBlur(1.4)))
+
+    # la losa
+    body = slab.transform((CW, CH), Image.Transform.PERSPECTIVE, coeffs, Image.Resampling.BICUBIC)
+    bg.alpha_composite(body)
+    return bg.convert("RGB")
+
+
 def render_intro_card(
     display_name: str,
     guild_name: str,
@@ -1375,6 +1540,7 @@ def render_intro_card(
     avatar_bytes: Optional[bytes] = None,
     quote: str = "",
     about: str = "",
+    fx3d: bool = True,
 ) -> tuple[discord.File, str]:
     """Tarjeta de presentación. `fields` = [(icono, ETIQUETA, valor), ...]; se omiten los vacíos."""
     W = 900
@@ -1413,8 +1579,8 @@ def render_intro_card(
 
     # ---- avatar con órbitas y destellos
     cx, cy, rad = 112, 112, 58
-    for orbit, a in ((rad + 22, 70), (rad + 46, 38), (rad + 72, 18)):
-        _ell(img, (cx - orbit, cy - orbit, cx + orbit, cy + orbit), outline=(*accent, a), width=1)
+    for rx_, ry_, ang, a, st in ((rad + 28, 24, -22, 110, 0.22), (rad + 54, 36, 14, 60, None), (rad + 80, 30, -58, 34, None)):
+        _orbit(img, cx, cy, rx_, ry_, ang, accent, a, sat_t=st)
     _halo(img, (cx - rad, cy - rad, cx + rad, cy + rad), accent, blur=18, alpha=190, r=rad)
     _ell(img, (cx - rad - 7, cy - rad - 7, cx + rad + 7, cy + rad + 7), fill=_grad((2 * rad + 14, 2 * rad + 14), _lighten(accent, 0.4), accent, "d"))
     _ell(img, (cx - rad - 3, cy - rad - 3, cx + rad + 3, cy + rad + 3), fill=(18, 19, 29))
@@ -1424,6 +1590,7 @@ def render_intro_card(
     else:
         _ell(img, (cx - rad, cy - rad, cx + rad, cy + rad), fill=_grad((rad * 2, rad * 2), _darken(accent, 0.2), _darken(accent, 0.65), "d"))
         _txt(d, cx, cy, (_clean(display_name)[:1] or "?").upper(), _font(54, weight="black"), TEXT, align="c", valign="m")
+    _glass_sphere(img, cx, cy, rad)
     for sx, sy, sz in ((cx + 84, cy - 78, 14), (cx - 92, cy + 62, 10), (W - 70, 46, 16), (W - 130, 150, 9), (cx + 190, 26, 9)):
         _sparkle(img, sx, sy, sz, _lighten(accent, 0.5))
 
@@ -1451,8 +1618,10 @@ def render_intro_card(
                 tw_ = W - 2 * pad
             else:
                 tw_ = tile_w
+            _halo(img, (x + 4, y + 9, x + tw_ - 4, y + rh + 9), (0, 0, 0), blur=9, alpha=175, r=18)
             _rr(img, (x, y, x + tw_, y + rh), 18, fill=(*PANEL_HI, 235), outline=(*accent, 62), width=1)
             _rr(img, (x, y, x + tw_, y + rh), 18, fill=_grad((tw_, rh), (*accent, 26), (*accent, 0), "d"))
+            _bevel(img, x, y, tw_, rh)
             _icon(img, icon, x + 28, y + 26, 18, _lighten(accent, 0.3))
             _txt_tracked(d, x + 48, y + 19, label, f_lab, (*_lighten(accent, 0.3), 255), tracking=1)
             for li, line in enumerate(lines):
@@ -1461,7 +1630,9 @@ def render_intro_card(
 
     # ---- frase
     if q_lines:
+        _halo(img, (pad + 4, y + 8, W - pad - 4, y + quote_h + 8), (0, 0, 0), blur=9, alpha=165, r=18)
         _rr(img, (pad, y, W - pad, y + quote_h), 18, fill=(*PANEL, 235), outline=(*accent, 50), width=1)
+        _bevel(img, pad, y, W - 2 * pad, quote_h)
         _rr(img, (pad + 14, y + 14, pad + 18, y + quote_h - 14), 2, fill=accent)
         _txt_tracked(d, pad + 32, y + 12, "MI FRASE", f_lab, (*_lighten(accent, 0.3), 255), tracking=1)
         for li, line in enumerate(q_lines):
@@ -1470,7 +1641,9 @@ def render_intro_card(
 
     # ---- algo que quiero contar
     if a_lines:
+        _halo(img, (pad + 4, y + 8, W - pad - 4, y + about_h + 8), (0, 0, 0), blur=9, alpha=165, r=18)
         _rr(img, (pad, y, W - pad, y + about_h), 18, fill=(*PANEL, 235), outline=(*accent, 50), width=1)
+        _bevel(img, pad, y, W - 2 * pad, about_h)
         _rr(img, (pad + 14, y + 14, pad + 18, y + about_h - 14), 2, fill=accent)
         _txt_tracked(d, pad + 32, y + 12, "ALGO QUE QUIERO CONTAR", f_lab, (*_lighten(accent, 0.3), 255), tracking=1)
         for li, line in enumerate(a_lines):
@@ -1478,6 +1651,8 @@ def render_intro_card(
 
     _txt(d, W // 2, H - 30, "KIZUNA // crea la tuya con /presentacion", _font(11, weight="medium"), DIM, align="c", valign="m")
 
+    if fx3d:
+        img = _to_3d(img, accent)
     fname = "intro_card.jpg"
     return _to_discord_file(img, fname), f"attachment://{fname}"
 
