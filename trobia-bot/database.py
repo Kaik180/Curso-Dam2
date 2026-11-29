@@ -80,6 +80,7 @@ class Database:
                 anime      TEXT NOT NULL DEFAULT '',
                 game       TEXT NOT NULL DEFAULT '',
                 quote      TEXT NOT NULL DEFAULT '',
+                about      TEXT NOT NULL DEFAULT '',
                 channel_id INTEGER NOT NULL DEFAULT 0,
                 message_id INTEGER NOT NULL DEFAULT 0,
                 updated_at REAL NOT NULL DEFAULT 0
@@ -128,6 +129,9 @@ class Database:
             );
             """
         )
+        intro_cols = {r["name"] for r in self.conn.execute("PRAGMA table_info(intros)")}
+        if "about" not in intro_cols:
+            self.conn.execute("ALTER TABLE intros ADD COLUMN about TEXT NOT NULL DEFAULT ''")
         cols = {r["name"] for r in self.conn.execute("PRAGMA table_info(user_pets)")}
         if "held_item" not in cols:
             self.conn.execute("ALTER TABLE user_pets ADD COLUMN held_item TEXT")
@@ -638,7 +642,7 @@ class Database:
         return None
 
     # ------------------------------------------------------------ presentaciones
-    INTRO_FIELDS = ("age", "city", "style", "music", "anime", "game", "quote")
+    INTRO_FIELDS = ("age", "city", "style", "music", "anime", "game", "quote", "about")
 
     def get_intro(self, uid: int) -> dict:
         """Devuelve la tarjeta de presentación guardada (vacía si no existe)."""
@@ -648,7 +652,7 @@ class Database:
         return {"user_id": uid, **{f: "" for f in self.INTRO_FIELDS}, "channel_id": 0, "message_id": 0, "updated_at": 0}
 
     def save_intro(self, uid: int, **fields):
-        """Crea o actualiza solo los campos indicados (age, city, style, music, anime, game, quote)."""
+        """Crea o actualiza solo los campos indicados (age, city, style, music, anime, game, quote, about)."""
         clean = {k: str(v).strip() for k, v in fields.items() if k in self.INTRO_FIELDS}
         self.conn.execute("INSERT OR IGNORE INTO intros (user_id) VALUES (?)", (uid,))
         if clean:

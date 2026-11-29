@@ -60,6 +60,7 @@ async def build_card(cog, member: discord.abc.User, guild: Optional[discord.Guil
         accent=accent_for(cog.db, member.id),
         avatar_bytes=avatar,
         quote=data["quote"],
+        about=data["about"],
     )
 
 
@@ -68,7 +69,8 @@ def preview_embed(card_url: str, filled: int) -> discord.Embed:
         description=(
             "### 👀 Vista previa de tu presentación\n"
             "Solo tú puedes verla. Cuando te guste, pulsa **Publicar**.\n"
-            f"-# {filled}/6 casillas rellenas · puedes añadir tu juego favorito y una frase con **Juego y frase**"
+            f"-# {filled}/6 casillas rellenas · añade tu juego y una frase con **Juego y frase**, "
+            "o cuenta lo que quieras de ti con **Algo de mí**"
         ),
         color=config.COLOR_MAIN,
     )
@@ -78,6 +80,11 @@ def preview_embed(card_url: str, filled: int) -> discord.Embed:
 
 def filled_count(data: dict) -> int:
     return sum(1 for k in ("age", "city", "style", "music", "anime", "game") if data[k])
+
+
+def has_content(data: dict) -> bool:
+    """Hay algo que publicar: alguna casilla, la frase o el texto libre."""
+    return bool(filled_count(data) or data["quote"] or data["about"])
 
 
 # ----------------------------------------------------------------- formularios
@@ -136,6 +143,29 @@ class ExtraModal(discord.ui.Modal):
             await interaction.response.send_message(embed=error_embed("No pude guardar tus datos. Inténtalo de nuevo."), ephemeral=True)
 
 
+class AboutModal(discord.ui.Modal):
+    """Formulario 3: texto libre para contar lo que quieras de ti."""
+
+    def __init__(self, cog, data: dict):
+        super().__init__(title="Algo que quieras contar de ti", timeout=600)
+        self.cog = cog
+        self.about = discord.ui.TextInput(
+            label="Cuéntanos lo que quieras", style=discord.TextStyle.paragraph, required=False, max_length=400,
+            default=data["about"] or None,
+            placeholder="Tus aficiones, qué buscas en el server, algo curioso de ti…",
+        )
+        self.add_item(self.about)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        self.cog.db.save_intro(interaction.user.id, about=self.about.value)
+        await self.cog.show_preview(interaction)
+
+    async def on_error(self, interaction: discord.Interaction, error: Exception):
+        log.exception("Error en el formulario 'algo de mí' de presentación", exc_info=error)
+        if not interaction.response.is_done():
+            await interaction.response.send_message(embed=error_embed("No pude guardar tu texto. Inténtalo de nuevo."), ephemeral=True)
+
+
 # ------------------------------------------------------------------- vistas
 class PreviewView(discord.ui.View):
     """Botones de la vista previa privada."""
@@ -162,6 +192,10 @@ class PreviewView(discord.ui.View):
     @discord.ui.button(label="Juego y frase", emoji="🎮", style=discord.ButtonStyle.secondary, row=0)
     async def edit_extra(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.send_modal(ExtraModal(self.cog, self.cog.db.get_intro(interaction.user.id)))
+
+    @discord.ui.button(label="Algo de mí", emoji="📝", style=discord.ButtonStyle.secondary, row=0)
+    async def edit_about(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.send_modal(AboutModal(self.cog, self.cog.db.get_intro(interaction.user.id)))
 
     @discord.ui.button(label="Cancelar", emoji="✖️", style=discord.ButtonStyle.danger, row=0)
     async def cancel(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -210,7 +244,7 @@ class Intro(commands.Cog):
         guild = interaction.guild
         member = interaction.user
         data = self.db.get_intro(member.id)
-        if not filled_count(data):
+        if not has_content(data):
             await interaction.response.send_message(embed=error_embed("Rellena al menos una casilla antes de publicar."), ephemeral=True)
             return
 

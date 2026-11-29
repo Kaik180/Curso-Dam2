@@ -43,7 +43,7 @@ evento; exige activar *Server Members Intent* en el portal de Discord; si no est
 | Categoría | Comandos |
 |---|---|
 | Economía | `/saldo` `/diario` `/trabajar` `/pagar` `/ranking` |
-| Perfil | `/perfil` `/logros` `/misiones` `/personalizar bio/color/titulo/insignia` `/presentacion` |
+| Perfil | `/perfil` `/logros` `/misiones` `/personalizar bio/color/titulo/insignia` `/presentacion` (casillas, frase y texto libre «Algo de mí») |
 | Tienda | `/tienda` `/comprar` `/inventario` `/usar` `/cajas` `/abrir` |
 | Casino | `/moneda` `/dados` `/tragaperras` `/blackjack` `/ppt` `/duelo` |
 | Mascotas | `/cazar` `/mascota …` `/equipo …` `/intercambio` |

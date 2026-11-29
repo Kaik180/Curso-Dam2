@@ -1374,6 +1374,7 @@ def render_intro_card(
     accent: tuple = (150, 110, 255),
     avatar_bytes: Optional[bytes] = None,
     quote: str = "",
+    about: str = "",
 ) -> tuple[discord.File, str]:
     """Tarjeta de presentación. `fields` = [(icono, ETIQUETA, valor), ...]; se omiten los vacíos."""
     W = 900
@@ -1399,7 +1400,10 @@ def render_intro_card(
     head_h = 214
     body_h = sum(rows_h) + gap * max(0, len(rows_h) - 1)
     quote_h = (44 + len(q_lines) * 24) if q_lines else 0
-    H = head_h + body_h + (gap + quote_h if quote_h else 0) + 64
+    about = _clean(about, 400)
+    a_lines = _wrap(about, f_q, W - 2 * pad - 40, 6) if about else []
+    about_h = (44 + len(a_lines) * 24) if a_lines else 0
+    H = head_h + body_h + (gap + quote_h if quote_h else 0) + (gap + about_h if about_h else 0) + 64
 
     acc2 = _mix(accent, (130, 90, 255), 0.5)
     img = _canvas(W, H, [(150, 110, 420, 320, accent, 100), (W - 100, H - 80, 460, 340, acc2, 70)], dots=False)
@@ -1459,8 +1463,17 @@ def render_intro_card(
     if q_lines:
         _rr(img, (pad, y, W - pad, y + quote_h), 18, fill=(*PANEL, 235), outline=(*accent, 50), width=1)
         _rr(img, (pad + 14, y + 14, pad + 18, y + quote_h - 14), 2, fill=accent)
-        _txt_tracked(d, pad + 32, y + 12, "SOBRE MÍ", f_lab, (*_lighten(accent, 0.3), 255), tracking=1)
+        _txt_tracked(d, pad + 32, y + 12, "MI FRASE", f_lab, (*_lighten(accent, 0.3), 255), tracking=1)
         for li, line in enumerate(q_lines):
+            _txt(d, pad + 32, y + 34 + li * 24, line, f_q, (214, 220, 238))
+        y += quote_h + gap
+
+    # ---- algo que quiero contar
+    if a_lines:
+        _rr(img, (pad, y, W - pad, y + about_h), 18, fill=(*PANEL, 235), outline=(*accent, 50), width=1)
+        _rr(img, (pad + 14, y + 14, pad + 18, y + about_h - 14), 2, fill=accent)
+        _txt_tracked(d, pad + 32, y + 12, "ALGO QUE QUIERO CONTAR", f_lab, (*_lighten(accent, 0.3), 255), tracking=1)
+        for li, line in enumerate(a_lines):
             _txt(d, pad + 32, y + 34 + li * 24, line, f_q, (214, 220, 238))
 
     _txt(d, W // 2, H - 30, "KIZUNA // crea la tuya con /presentacion", _font(11, weight="medium"), DIM, align="c", valign="m")
