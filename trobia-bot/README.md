@@ -25,6 +25,10 @@ la base de datos en un **canal privado de Discord** y las restaura solo al arran
 3. En Render → *Environment* añade `BACKUP_CHANNEL_ID` con ese ID.
 4. Comprueba con `/admin backup`.
 
+Opcional: `ERROR_LOG_CHANNEL_ID` (canal privado donde el bot avisa de arranques y errores). Los IDs de los
+canales del servidor (`WELCOME_CHANNEL_ID`, `BOT_COMMANDS_CHANNEL_ID`, `CHAT_GENERAL_CHANNEL_ID`,
+`ROLES_CHANNEL_ID`, `INTRO_CHANNEL_ID`) también se pueden cambiar por variables de entorno.
+
 Se sube una copia cada 5 min (solo si hubo cambios) y otra al apagarse; se conservan las últimas 10
 (`BACKUP_INTERVAL_MIN`, `BACKUP_KEEP`). **No pongas `BACKUP_CHANNEL_ID` en tu `.env` local**: el bot local y
 el de Render se pisarían las copias. Un despliegue puede perder como mucho los cambios de los últimos minutos.
@@ -33,7 +37,7 @@ el de Render se pisarían las copias. Un despliegue puede perder como mucho los 
 | Categoría | Comandos |
 |---|---|
 | Economía | `/saldo` `/diario` `/trabajar` `/pagar` `/ranking` |
-| Perfil | `/perfil` `/logros` `/personalizar bio/color/titulo/insignia` `/presentacion` |
+| Perfil | `/perfil` `/logros` `/misiones` `/personalizar bio/color/titulo/insignia` `/presentacion` |
 | Tienda | `/tienda` `/comprar` `/inventario` `/usar` `/cajas` `/abrir` |
 | Casino | `/moneda` `/dados` `/tragaperras` `/blackjack` `/ppt` `/duelo` |
 | Gratis | `/trivia` `/adivina` `/ppt` |

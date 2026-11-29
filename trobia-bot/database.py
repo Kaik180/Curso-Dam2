@@ -2,8 +2,10 @@
 import os
 import sqlite3
 import time
+from datetime import datetime, timedelta
 
 import config
+from data.quests import TRACKED_STATS, TZ, day_key
 
 
 class Database:
@@ -13,6 +15,7 @@ class Database:
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA journal_mode=WAL")
         self._init_schema()
+        self.prune_quest_data()
 
     def _init_schema(self):
         self.conn.executescript(
@@ -79,6 +82,21 @@ class Database:
                 channel_id INTEGER NOT NULL DEFAULT 0,
                 message_id INTEGER NOT NULL DEFAULT 0,
                 updated_at REAL NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS daily_stats (
+                user_id INTEGER NOT NULL,
+                day     TEXT    NOT NULL,
+                key     TEXT    NOT NULL,
+                value   INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (user_id, day, key)
+            );
+            CREATE TABLE IF NOT EXISTS quest_claims (
+                user_id    INTEGER NOT NULL,
+                period     TEXT    NOT NULL,
+                period_key TEXT    NOT NULL,
+                quest_id   TEXT    NOT NULL,
+                claimed_at REAL    NOT NULL DEFAULT 0,
+                PRIMARY KEY (user_id, period, period_key, quest_id)
             );
             CREATE TABLE IF NOT EXISTS processed_interactions (
                 interaction_id INTEGER PRIMARY KEY,
@@ -170,6 +188,12 @@ class Database:
                ON CONFLICT(user_id, key) DO UPDATE SET value = value + excluded.value""",
             (uid, key, int(amount)),
         )
+        if key in TRACKED_STATS and amount > 0:  # para las misiones diarias/semanales
+            self.conn.execute(
+                """INSERT INTO daily_stats (user_id, day, key, value) VALUES (?, ?, ?, ?)
+                   ON CONFLICT(user_id, day, key) DO UPDATE SET value = value + excluded.value""",
+                (uid, day_key(), key, int(amount)),
+            )
         self.conn.commit()
 
     def set_stat(self, uid: int, key: str, value: int):
@@ -473,6 +497,39 @@ class Database:
             "UPDATE intros SET channel_id = ?, message_id = ? WHERE user_id = ?",
             (int(channel_id), int(message_id), uid),
         )
+        self.conn.commit()
+
+    # ------------------------------------------------------------- misiones
+    def period_stats(self, uid: int, days: list[str]) -> dict:
+        """Suma de cada estadística registrada en los días indicados."""
+        marks = ",".join("?" * len(days))
+        rows = self.conn.execute(
+            f"SELECT key, SUM(value) AS v FROM daily_stats WHERE user_id = ? AND day IN ({marks}) GROUP BY key",
+            (uid, *days),
+        )
+        return {r["key"]: r["v"] for r in rows}
+
+    def claimed_quests(self, uid: int, period: str, period_key: str) -> set:
+        rows = self.conn.execute(
+            "SELECT quest_id FROM quest_claims WHERE user_id = ? AND period = ? AND period_key = ?",
+            (uid, period, period_key),
+        )
+        return {r["quest_id"] for r in rows}
+
+    def claim_quest(self, uid: int, period: str, period_key: str, quest_id: str) -> bool:
+        """Marca la misión como cobrada. True solo la primera vez (atómico)."""
+        cur = self.conn.execute(
+            "INSERT OR IGNORE INTO quest_claims (user_id, period, period_key, quest_id, claimed_at) VALUES (?, ?, ?, ?, ?)",
+            (uid, period, period_key, quest_id, time.time()),
+        )
+        self.conn.commit()
+        return cur.rowcount == 1
+
+    def prune_quest_data(self, keep_days: int = 21):
+        """Borra contadores diarios y cobros antiguos para que las tablas no crezcan sin límite."""
+        cutoff = day_key(datetime.now(TZ) - timedelta(days=keep_days))
+        self.conn.execute("DELETE FROM daily_stats WHERE day < ?", (cutoff,))
+        self.conn.execute("DELETE FROM quest_claims WHERE claimed_at < ?", (time.time() - 60 * 86400,))
         self.conn.commit()
 
     def claim_interaction(self, interaction_id: int) -> bool:

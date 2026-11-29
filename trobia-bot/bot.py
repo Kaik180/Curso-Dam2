@@ -22,7 +22,7 @@ from utils import error_embed
 if sys.platform == "win32":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-EXTENSIONS = ["cogs.economy", "cogs.profile", "cogs.shop", "cogs.boxes", "cogs.games", "cogs.fun", "cogs.pets", "cogs.growth", "cogs.admin", "cogs.autoroles", "cogs.intro"]
+EXTENSIONS = ["cogs.economy", "cogs.profile", "cogs.shop", "cogs.boxes", "cogs.games", "cogs.fun", "cogs.pets", "cogs.growth", "cogs.admin", "cogs.autoroles", "cogs.intro", "cogs.quests"]
 PID_FILE = os.path.join(config.BASE_DIR, "data", "bot.pid")
 
 log = logging.getLogger("trobia")
@@ -86,6 +86,8 @@ class TrobiaBot(commands.Bot):
         )
         self._web_runner = None
         self._final_backup_done = False
+        self._announced = False
+        self._recent_errors: dict[str, float] = {}
 
     async def _start_http_server(self):
         """Inicia un micro-servidor HTTP para responder a los health checks de Render y mantenerlo despierto."""
@@ -193,6 +195,44 @@ class TrobiaBot(commands.Bot):
             self.keep_alive_pinger.start()
         self.backups.start()
         print(f"🍊 Conectado como {self.user} — ¡listo para jugar! (Ctrl+C para apagar)")
+        if not self._announced:
+            self._announced = True
+            commit = (os.getenv("RENDER_GIT_COMMIT") or "local")[:7]
+            await self.post_log(discord.Embed(
+                title="🟢 Bot arrancado",
+                description=f"Versión `{commit}` · base de datos: **{self.backups.status}**\n"
+                            f"Copias de seguridad: {'activas' if self.backups.enabled else 'desactivadas'}",
+                color=config.COLOR_OK,
+            ))
+
+    async def post_log(self, embed: discord.Embed):
+        """Publica un embed en el canal de logs (si está configurado). Nunca lanza excepciones."""
+        if not config.ERROR_LOG_CHANNEL_ID:
+            return
+        try:
+            ch = self.get_channel(config.ERROR_LOG_CHANNEL_ID) or await self.fetch_channel(config.ERROR_LOG_CHANNEL_ID)
+            await ch.send(embed=embed)
+        except Exception as e:  # noqa: BLE001
+            print(f"⚠️ No pude escribir en el canal de logs: {e}")
+
+    async def report_error(self, title: str, exc: BaseException):
+        """Imprime el traceback y lo manda al canal de logs (sin repetir el mismo error en 60 s)."""
+        traceback.print_exception(type(exc), exc, exc.__traceback__)
+        key = f"{title}|{type(exc).__name__}|{exc}"
+        now = time.time()
+        if now - self._recent_errors.get(key, 0) < 60:
+            return
+        self._recent_errors = {k: t for k, t in self._recent_errors.items() if now - t < 60}
+        self._recent_errors[key] = now
+        tb = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))[-1500:]
+        await self.post_log(discord.Embed(
+            title=f"🔴 {title}"[:256], description=f"```py\n{tb}\n```", color=config.COLOR_ERROR
+        ))
+
+    async def on_error(self, event_method: str, *args, **kwargs):
+        exc = sys.exc_info()[1]
+        if exc is not None:
+            await self.report_error(f"Error en evento {event_method}", exc)
 
     async def on_app_command_error(self, interaction: discord.Interaction, error: app_commands.AppCommandError):
         if isinstance(error, app_commands.CheckFailure):
@@ -200,7 +240,8 @@ class TrobiaBot(commands.Bot):
         original = getattr(error, "original", error)
         if isinstance(original, discord.NotFound):
             return
-        traceback.print_exception(type(original), original, original.__traceback__)
+        cmd = interaction.command.qualified_name if interaction.command else "?"
+        await self.report_error(f"Error en /{cmd} (usuario {interaction.user.id})", original)
         msg = error_embed("Ha ocurrido un error inesperado. Inténtalo de nuevo.")
         try:
             if interaction.response.is_done():

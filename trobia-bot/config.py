@@ -12,6 +12,24 @@ APPLICATION_ID = os.getenv("APPLICATION_ID", "")
 
 DB_PATH = os.path.join(BASE_DIR, "data", "trobia.db")
 
+def _env_id(name: str, default: int = 0) -> int:
+    try:
+        return int(os.getenv(name, "") or default)
+    except ValueError:
+        return default
+
+
+# Canales y roles del servidor (se pueden cambiar con variables de entorno, sin tocar código).
+WELCOME_CHANNEL_ID = _env_id("WELCOME_CHANNEL_ID", 1565494728898646157)
+BOT_COMMANDS_CHANNEL_ID = _env_id("BOT_COMMANDS_CHANNEL_ID", 1565494754006007808)
+CHAT_GENERAL_CHANNEL_ID = _env_id("CHAT_GENERAL_CHANNEL_ID", 1565494744560173096)
+ROLES_CHANNEL_ID = _env_id("ROLES_CHANNEL_ID", 1565494731931386037)
+INTRO_CHANNEL_ID = _env_id("INTRO_CHANNEL_ID", 1569863781033582704)
+BUMP_ROLE_ID = _env_id("BUMP_ROLE_ID", 1574142259274850394)
+
+# Canal privado donde el bot publica errores y arranques (vacío = solo log de consola).
+ERROR_LOG_CHANNEL_ID = _env_id("ERROR_LOG_CHANNEL_ID")
+
 # Copias de seguridad de la BD en un canal privado de Discord (vacío = desactivado).
 # Ponlo SOLO en Render: si lo usas también en local, ambos se pisarían las copias.
 BACKUP_CHANNEL_ID = int(os.getenv("BACKUP_CHANNEL_ID", "0") or 0)

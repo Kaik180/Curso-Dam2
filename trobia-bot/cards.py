@@ -1438,3 +1438,88 @@ def render_intro_card(
 
     fname = "intro_card.jpg"
     return _to_discord_file(img, fname), f"attachment://{fname}"
+
+
+# =====================================================================
+# 8. TARJETA DE MISIONES (/misiones)
+# =====================================================================
+def _quest_section(img, d, y, title, quests, bonus_text, bonus_icon, accent, W, pad):
+    """Dibuja una sección (cabecera + filas). Devuelve la y siguiente."""
+    f_head = _font(13, weight="black")
+    _txt_tracked(d, pad + 6, y + 12, title, f_head, (*_lighten(accent, 0.3), 255), tracking=3)
+    _chip(img, d, W - pad, y + 2, bonus_text, GOLD, (*GOLD, 26), _font(11, weight="bold"), h=26, px=10,
+          icon=bonus_icon, outline=(*GOLD, 90), align="r")
+    y += 40
+    row_h, gap = 72, 10
+    for q in quests:
+        done = q["progress"] >= q["goal"]
+        claimed = q.get("claimed", False)
+        col = GREEN if (done or claimed) else accent
+        x0, x1 = pad, W - pad
+        _panel(img, (x0, y, x1, y + row_h), r=18, accent=col)
+        if done:
+            _rr(img, (x0, y, x1, y + row_h), 18, fill=_grad((x1 - x0, row_h), (*GREEN, 30), (*GREEN, 0), "h"))
+        # icono
+        cx, cy = x0 + 42, y + row_h // 2
+        _ell(img, (cx - 24, cy - 24, cx + 24, cy + 24), fill=(*INK, 255), outline=(*col, 180), width=2)
+        _icon(img, q["icon"], cx, cy, 24, col)
+        # texto + barra
+        tx = x0 + 82
+        _txt(d, tx, y + 12, _fit(q["text"], _font(18, weight="bold"), 470), _font(18, weight="bold"), TEXT)
+        ratio = min(1.0, q["progress"] / q["goal"]) if q["goal"] else 0
+        bw = 330
+        _bar(img, (tx, y + 46, tx + bw, y + 58), ratio,
+             _lighten(col, 0.35), col, ticks=False, glow=done)
+        shown = min(q["progress"], q["goal"])
+        _txt(d, tx + bw + 14, y + 52, f"{shown}/{q['goal']}", _font(14, weight="bold"),
+             GREEN if done else MUTED, valign="m")
+        # recompensa / estado
+        ry = y + (row_h - 30) // 2
+        if claimed:
+            _chip(img, d, x1 - 18, ry, "COBRADA", GREEN, (*GREEN, 28), _font(12, weight="black"), h=30, px=14,
+                  icon="star", outline=(*GREEN, 120), align="r")
+        elif done:
+            _chip(img, d, x1 - 18, ry, f"+{q['reward']}  ¡LISTA!", INK, (*GOLD, 255), _font(13, weight="black"),
+                  h=30, px=14, align="r")
+        else:
+            _chip(img, d, x1 - 18, ry, f"+{q['reward']}", (230, 236, 250), (*PANEL, 255), _font(14, weight="bold"),
+                  h=30, px=14, icon="coin", outline=(255, 255, 255, 40), align="r")
+        y += row_h + gap
+    return y
+
+
+def render_quests_card(display_name: str, daily: list, weekly: list, daily_bonus: int, weekly_bonus: int,
+                       accent: tuple = (255, 150, 40)) -> tuple[discord.File, str]:
+    """`daily`/`weekly` = [{icon, text, goal, progress, reward, claimed}, ...]."""
+    W, pad = 900, 36
+    section_h = 40 + len(daily) * 82
+    section2_h = 40 + len(weekly) * 82
+    head_h = 118
+    H = head_h + section_h + 18 + section2_h + 56
+
+    acc2 = _mix(accent, (130, 90, 255), 0.55)
+    img = _canvas(W, H, [(120, 90, 420, 300, accent, 95), (W - 80, H - 100, 460, 340, acc2, 70)], dots=False)
+    d = ImageDraw.Draw(img, "RGBA")
+    _frame(img, (10, 10, W - 10, H - 10), 30, accent, acc2, fill=(18, 19, 29, 238), width=2)
+    _holo(img, (10, 10, W - 10, H - 10), 30, 10)
+
+    # cabecera
+    _halo(img, (pad + 4, 30, pad + 64, 90), accent, blur=16, alpha=150, r=30)
+    _ell(img, (pad + 4, 30, pad + 64, 90), fill=_grad((60, 60), _lighten(accent, 0.4), accent, "d"))
+    _icon(img, "medal", pad + 34, 60, 34, INK)
+    _txt_tracked(d, pad + 86, 36, "MISIONES", _font(13, weight="black"), (*_lighten(accent, 0.3), 255), tracking=4)
+    name = _fit(_clean(display_name, 30) or "ENTRENADOR", _font(34, weight="black"), W - pad * 2 - 100)
+    _txt(d, pad + 86, 54, name, _font(34, weight="black"), TEXT, shadow=True)
+    for sx, sy, sz in ((W - 90, 44, 16), (W - 150, 84, 10), (W - 60, 90, 9)):
+        _sparkle(img, sx, sy, sz, _lighten(accent, 0.5))
+
+    y = head_h - 10
+    y = _quest_section(img, d, y, "DIARIAS", daily, f"BONUS +{daily_bonus}", "coin", accent, W, pad)
+    y += 8
+    y = _quest_section(img, d, y, "SEMANALES", weekly, f"BONUS +{weekly_bonus} Y CAJA", "diamond", acc2, W, pad)
+
+    _txt(d, W // 2, H - 30, "Las diarias se reinician a medianoche  ·  las semanales el lunes",
+         _font(11, weight="medium"), DIM, align="c", valign="m")
+
+    fname = "misiones.jpg"
+    return _to_discord_file(img, fname), f"attachment://{fname}"
