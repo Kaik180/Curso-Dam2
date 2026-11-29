@@ -12,6 +12,12 @@ APPLICATION_ID = os.getenv("APPLICATION_ID", "")
 
 DB_PATH = os.path.join(BASE_DIR, "data", "trobia.db")
 
+# Copias de seguridad de la BD en un canal privado de Discord (vacío = desactivado).
+# Ponlo SOLO en Render: si lo usas también en local, ambos se pisarían las copias.
+BACKUP_CHANNEL_ID = int(os.getenv("BACKUP_CHANNEL_ID", "0") or 0)
+BACKUP_INTERVAL_MIN = int(os.getenv("BACKUP_INTERVAL_MIN", "5") or 5)
+BACKUP_KEEP = int(os.getenv("BACKUP_KEEP", "10") or 10)
+
 # Moneda
 CURRENCY = "🪙"
 CURRENCY_NAME = "trobicoins"

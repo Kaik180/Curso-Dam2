@@ -451,6 +451,28 @@ class Admin(commands.Cog):
         )
         await interaction.response.send_message(embed=embed, view=view)
 
+    @admin.command(name="backup", description="Sube ahora una copia de seguridad de la base de datos y muestra el estado 💾")
+    async def backup(self, interaction: discord.Interaction):
+        mgr = self.bot.backups
+        if not mgr.enabled:
+            reason = ("la restauración inicial falló; revisa los logs de Render"
+                      if mgr.status == "failed" else "falta la variable `BACKUP_CHANNEL_ID`")
+            await interaction.response.send_message(
+                embed=error_embed(f"Las copias de seguridad están desactivadas: {reason}."), ephemeral=True
+            )
+            return
+        await interaction.response.defer(ephemeral=True)
+        ok = await mgr.backup("manual", force=True)
+        if ok:
+            msg = f"Copia subida a <#{mgr.channel_id}>. Se guardan las últimas {mgr.keep} y se renuevan solas."
+            await interaction.followup.send(embed=ok_embed(msg), ephemeral=True)
+        else:
+            await interaction.followup.send(
+                embed=error_embed(f"No se pudo subir la copia: `{mgr.last_error or 'error desconocido'}`.\n"
+                                  "Comprueba que el bot puede ver el canal, enviar mensajes y adjuntar archivos."),
+                ephemeral=True,
+            )
+
     @admin.command(name="publicar_guia", description="Publica el panel interactivo permanente de la Guía en un canal 📚")
     @app_commands.describe(canal="Canal donde publicar la guía interactiva")
     async def publicar_guia(self, interaction: discord.Interaction, canal: Optional[discord.TextChannel] = None):

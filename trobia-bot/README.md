@@ -14,7 +14,20 @@ Funciona mientras la ventana esté abierta y el ordenador encendido.
 - `data/items.py` → objetos, precios y probabilidades de las cajas.
 - `data/achievements.py` → logros.
 - `data/trivia.py` → preguntas de trivia.
-- `data/trobia.db` → base de datos (se crea sola; haz copia de seguridad de vez en cuando).
+- `data/trobia.db` → base de datos (se crea sola).
+
+## Persistencia en Render (plan gratuito)
+El disco de Render gratis se borra en cada despliegue. Para no perder los datos, el bot guarda copias de
+la base de datos en un **canal privado de Discord** y las restaura solo al arrancar:
+1. Crea un canal privado (p. ej. `#bot-backups`) donde solo vea el bot (permisos: ver canal, enviar mensajes,
+   adjuntar archivos, leer historial).
+2. Copia su ID (modo desarrollador → clic derecho → *Copiar ID del canal*).
+3. En Render → *Environment* añade `BACKUP_CHANNEL_ID` con ese ID.
+4. Comprueba con `/admin backup`.
+
+Se sube una copia cada 5 min (solo si hubo cambios) y otra al apagarse; se conservan las últimas 10
+(`BACKUP_INTERVAL_MIN`, `BACKUP_KEEP`). **No pongas `BACKUP_CHANNEL_ID` en tu `.env` local**: el bot local y
+el de Render se pisarían las copias. Un despliegue puede perder como mucho los cambios de los últimos minutos.
 
 ## Comandos
 | Categoría | Comandos |
@@ -24,5 +37,5 @@ Funciona mientras la ventana esté abierta y el ordenador encendido.
 | Tienda | `/tienda` `/comprar` `/inventario` `/usar` `/cajas` `/abrir` |
 | Casino | `/moneda` `/dados` `/tragaperras` `/blackjack` `/ppt` `/duelo` |
 | Gratis | `/trivia` `/adivina` `/ppt` |
-| Admin | `/admin monedas` `/admin objeto` `/admin evento` |
+| Admin | `/admin monedas` `/admin objeto` `/admin evento` `/admin backup` |
 | Ayuda | `/ayuda` |

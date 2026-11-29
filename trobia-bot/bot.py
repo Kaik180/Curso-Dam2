@@ -1,4 +1,5 @@
 """Bot de trobia: economía, minijuegos, logros, cajas y personalización."""
+import asyncio
 import itertools
 import logging
 import os
@@ -13,6 +14,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 
+import backup
 import config
 from database import Database
 from utils import error_embed
@@ -69,7 +71,7 @@ class DeduplicatedTree(app_commands.CommandTree):
 
 
 class TrobiaBot(commands.Bot):
-    def __init__(self):
+    def __init__(self, restore_status: str = "disabled"):
         intents = discord.Intents.default()  # sin intents privilegiados
         super().__init__(
             command_prefix=commands.when_mentioned,
@@ -78,7 +80,12 @@ class TrobiaBot(commands.Bot):
             tree_cls=DeduplicatedTree,
         )
         self.db = Database(config.DB_PATH)
+        self.backups = backup.BackupManager(
+            self, config.BACKUP_CHANNEL_ID, restore_status,
+            interval_min=config.BACKUP_INTERVAL_MIN, keep=config.BACKUP_KEEP,
+        )
         self._web_runner = None
+        self._final_backup_done = False
 
     async def _start_http_server(self):
         """Inicia un micro-servidor HTTP para responder a los health checks de Render y mantenerlo despierto."""
@@ -107,11 +114,33 @@ class TrobiaBot(commands.Bot):
         print(f"🌐 Servidor web keep-alive escuchando en http://0.0.0.0:{port} (/health, /ping)")
 
     async def close(self):
+        # Última copia antes de apagar (la conexión con Discord sigue abierta en este punto).
+        if not self._final_backup_done:
+            self._final_backup_done = True
+            self.backups.stop()
+            if self.is_ready():
+                try:
+                    if await asyncio.wait_for(self.backups.backup("apagado"), timeout=20):
+                        print("💾 Copia final subida antes de apagar.")
+                except Exception as e:  # noqa: BLE001
+                    print(f"⚠️ No se pudo subir la copia final: {e}")
         if self._web_runner:
             await self._web_runner.cleanup()
         await super().close()
 
+    def _install_sigterm_handler(self):
+        """Render apaga el servicio con SIGTERM: lo convertimos en un cierre ordenado."""
+        if sys.platform == "win32":
+            return
+        try:
+            asyncio.get_running_loop().add_signal_handler(
+                signal.SIGTERM, lambda: asyncio.ensure_future(self.close())
+            )
+        except (NotImplementedError, RuntimeError):
+            pass
+
     async def setup_hook(self):
+        self._install_sigterm_handler()
         await self._start_http_server()
         for ext in EXTENSIONS:
             await self.load_extension(ext)
@@ -162,6 +191,7 @@ class TrobiaBot(commands.Bot):
             self.rotate_status.start()
         if not self.keep_alive_pinger.is_running():
             self.keep_alive_pinger.start()
+        self.backups.start()
         print(f"🍊 Conectado como {self.user} — ¡listo para jugar! (Ctrl+C para apagar)")
 
     async def on_app_command_error(self, interaction: discord.Interaction, error: app_commands.AppCommandError):
@@ -186,7 +216,9 @@ def main():
         print("❌ Falta DISCORD_TOKEN o GUILD_ID en el archivo .env")
         sys.exit(1)
     ensure_single_instance()
-    bot = TrobiaBot()
+    # Antes de abrir la BD: si el disco está vacío (Render), recupera la última copia de Discord.
+    restore_status = backup.restore_if_missing(config.DB_PATH, config.TOKEN, config.BACKUP_CHANNEL_ID)
+    bot = TrobiaBot(restore_status)
     bot.run(config.TOKEN, log_level=logging.WARNING)
 
 

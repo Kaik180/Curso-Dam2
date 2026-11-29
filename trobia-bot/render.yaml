@@ -20,3 +20,6 @@ services:
         sync: false
       - key: APPLICATION_ID
         sync: false
+      # ID del canal privado donde el bot guarda copias de la base de datos (persistencia en plan free)
+      - key: BACKUP_CHANNEL_ID
+        sync: false
