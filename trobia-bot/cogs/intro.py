@@ -40,8 +40,8 @@ async def build_card(cog, member: discord.abc.User, guild: Optional[discord.Guil
     """Renderiza la tarjeta con los datos guardados del usuario (en un hilo para no bloquear el bot)."""
     data = cog.db.get_intro(member.id)
     try:
-        avatar = await member.display_avatar.replace(size=256, format="png", static_format="png").read()
-    except Exception:
+        avatar = await asyncio.wait_for(member.display_avatar.replace(size=256, format="png", static_format="png").read(), timeout=4)
+    except Exception:  # sin avatar, lento o error de red: se usa la inicial
         avatar = None
     uid = member.id
     level = cog.db.get_user(uid)["level"]
@@ -236,16 +236,35 @@ class Intro(commands.Cog):
         bot.add_view(IntroPanelView())
 
     async def show_preview(self, interaction: discord.Interaction):
-        """Muestra (o actualiza) la vista previa privada de la tarjeta."""
-        data = self.db.get_intro(interaction.user.id)
-        card_file, card_url = await build_card(self, interaction.user, interaction.guild)
-        embed = preview_embed(card_url, filled_count(data))
-        view = PreviewView(self, interaction.user.id)
-        # Si el formulario salió de un botón de la propia vista previa, la editamos; si no, enviamos una nueva.
-        if interaction.message is not None and interaction.message.flags.ephemeral:
-            await interaction.response.edit_message(embed=embed, attachments=[card_file], view=view)
+        """Muestra (o actualiza) la vista previa privada de la tarjeta.
+
+        Se responde a Discord ANTES de dibujar: la tarjeta tarda unos segundos en servidores lentos y
+        Discord solo da 3 s para contestar a una interacción.
+        """
+        edit_existing = interaction.message is not None and interaction.message.flags.ephemeral
+        if edit_existing:
+            await interaction.response.defer()               # actualizar la vista previa existente
         else:
-            await interaction.response.send_message(embed=embed, file=card_file, view=view, ephemeral=True)
+            await interaction.response.defer(ephemeral=True)  # primera vista previa: mensaje nuevo, privado
+        try:
+            data = self.db.get_intro(interaction.user.id)
+            card_file, card_url = await build_card(self, interaction.user, interaction.guild)
+            embed = preview_embed(card_url, filled_count(data))
+            view = PreviewView(self, interaction.user.id)
+            if edit_existing:
+                await interaction.edit_original_response(embed=embed, attachments=[card_file], view=view)
+            else:
+                await interaction.followup.send(embed=embed, file=card_file, view=view, ephemeral=True)
+        except Exception:
+            log.exception("No se pudo generar la vista previa de la presentación")
+            msg = error_embed("No pude dibujar tu tarjeta ahora mismo. Tus datos están guardados: vuelve a usar `/presentacion`.")
+            try:
+                if edit_existing:
+                    await interaction.edit_original_response(embed=msg, attachments=[], view=None)
+                else:
+                    await interaction.followup.send(embed=msg, ephemeral=True)
+            except discord.HTTPException:
+                pass
 
     async def publish(self, interaction: discord.Interaction):
         guild = interaction.guild
