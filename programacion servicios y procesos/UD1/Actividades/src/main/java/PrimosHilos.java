@@ -3,18 +3,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Scanner;
 
-/**
- * Monitor que guarda los primos encontrados por los hilos.
- *
- * El recurso compartido (la lista) es privado: los hilos solo pueden tocarlo
- * a traves de los metodos publicos, y todos ellos son synchronized, de modo
- * que solo un hilo a la vez ejecuta su seccion critica sobre este objeto
- * (exclusion mutua). Asi ningun hilo puede pisar los datos de otro.
- */
 class RegistroPrimos {
     private final List<Integer> primos = new ArrayList<>();
 
-    // Seccion critica: solo la escritura en la lista compartida.
     public synchronized void agregar(int primo) {
         primos.add(primo);
     }
@@ -23,7 +14,6 @@ class RegistroPrimos {
         return primos.size();
     }
 
-    // Devuelve una copia ordenada, para que quien la reciba no toque la lista interna.
     public synchronized List<Integer> getPrimosOrdenados() {
         List<Integer> copia = new ArrayList<>(primos);
         Collections.sort(copia);
@@ -34,7 +24,7 @@ class RegistroPrimos {
 class BuscadorPrimos extends Thread {
     private final int inicio;
     private final int fin;
-    private final RegistroPrimos registro; // objeto compartido entre todos los hilos
+    private final RegistroPrimos registro;
     private int cantidadPrimos;
 
     public BuscadorPrimos(int inicio, int fin, RegistroPrimos registro) {
@@ -67,7 +57,7 @@ class BuscadorPrimos extends Thread {
         for (int i = inicio; i <= fin; i++) {
             if (esPrimo(i)) {
                 cantidadPrimos++;
-                registro.agregar(i); // acceso sincronizado al recurso compartido
+                registro.agregar(i);
             }
         }
         System.out.println("Hilo [" + getName() + "] calculó " + cantidadPrimos
@@ -89,7 +79,7 @@ public class PrimosHilos {
         System.out.print("Introduce el número de hilos: ");
         int numHilos = scanner.nextInt();
 
-        RegistroPrimos registro = new RegistroPrimos(); // un unico objeto, compartido por todos los hilos
+        RegistroPrimos registro = new RegistroPrimos();
         BuscadorPrimos[] hilos = new BuscadorPrimos[numHilos];
         int rango = n / numHilos;
 
