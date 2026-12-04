@@ -1,0 +1,71 @@
+{
+  "video_file": "Video_Promocional_Harmony_School_Kevin.mp4",
+  "resolution": "1080x1920",
+  "aspect_ratio": "9:16 (Vertical Reels/TikTok/Shorts)",
+  "fps": 24,
+  "total_duration_s": 42.34,
+  "voice": "Microsoft Edge Neural TTS (es-ES-ElviraNeural)",
+  "music": "Beat urbano R&B/Neo-Trap original a 96 BPM (Am9-Fmaj9-Dm9-Em7) sintetizado con Python/NumPy + sidechain ducking",
+  "scenes": [
+    {
+      "id": 1,
+      "tag": "HARMONY SCHOOL",
+      "start_s": 0.0,
+      "end_s": 6.78,
+      "duration_s": 6.78,
+      "headline": "¿SUEÑAS CON LLEVAR TU MÚSICA AL SIGUIENTE NIVEL?",
+      "subtext": "Escuela de música urbana y moderna",
+      "narration": "¿Sueñas con llevar tu música al siguiente nivel? Bienvenido a Harmony School."
+    },
+    {
+      "id": 2,
+      "tag": "CANTO MODERNO",
+      "start_s": 6.38,
+      "end_s": 13.42,
+      "duration_s": 7.04,
+      "headline": "DOMINA TU VOZ DESDE EL PRIMER DÍA",
+      "subtext": "Técnica vocal · Urbano · Pop · R&B",
+      "narration": "Domina tu voz en nuestras clases de canto moderno, urbano y pop, con técnica profesional desde el primer día."
+    },
+    {
+      "id": 3,
+      "tag": "PRODUCCIÓN MUSICAL",
+      "start_s": 13.02,
+      "end_s": 21.26,
+      "duration_s": 8.24,
+      "headline": "CREA TUS PROPIOS BEATS EN ESTUDIO",
+      "subtext": "DAW · Sintetizadores · Mezcla y Mastering",
+      "narration": "Aprende producción musical real: crea tus propios beats, domina los sintetizadores y mezcla tus temas como un profesional."
+    },
+    {
+      "id": 4,
+      "tag": "COMPOSICIÓN",
+      "start_s": 20.86,
+      "end_s": 27.42,
+      "duration_s": 6.56,
+      "headline": "CONVIERTE TUS IDEAS EN CANCIONES",
+      "subtext": "Letras · Melodías · Identidad artística",
+      "narration": "Da forma a tus ideas en el taller de composición y convierte tus emociones en canciones que conecten."
+    },
+    {
+      "id": 5,
+      "tag": "PROFESORADO EN ACTIVO",
+      "start_s": 27.02,
+      "end_s": 34.78,
+      "duration_s": 7.76,
+      "headline": "APRENDE CON ARTISTAS DE LA INDUSTRIA",
+      "subtext": "Ambiente cercano · Grupos reducidos · 100% práctico",
+      "narration": "Aprende junto a profesorado en activo de la industria musical, en un ambiente cercano, creativo y cien por cien práctico."
+    },
+    {
+      "id": 6,
+      "tag": "1ª CLASE GRATIS",
+      "start_s": 34.38,
+      "end_s": 42.34,
+      "duration_s": 7.96,
+      "headline": "TU SONIDO EMPIEZA AQUÍ",
+      "subtext": "Reserva tu clase de prueba gratuita · @harmonyschool",
+      "narration": "Tu sonido empieza aquí. Reserva ya tu primera clase de prueba gratuita en Harmony School."
+    }
+  ]
+}

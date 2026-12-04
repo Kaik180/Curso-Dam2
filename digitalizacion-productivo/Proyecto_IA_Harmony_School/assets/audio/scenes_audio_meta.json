@@ -1,0 +1,104 @@
+[
+  {
+    "id": 1,
+    "tag": "HARMONY SCHOOL",
+    "headline": "¿SUEÑAS CON LLEVAR\nTU MÚSICA AL\nSIGUIENTE NIVEL?",
+    "subtext": "Escuela de música urbana y moderna",
+    "caption": "¿Sueñas con llevar tu música al siguiente nivel? Bienvenido a Harmony School.",
+    "narration": "¿Sueñas con llevar tu música al siguiente nivel? Bienvenido a Harmony School.",
+    "accent": [
+      139,
+      92,
+      246
+    ],
+    "pad_after": 0.6,
+    "voice_path": "C:\\Users\\kevin\\OneDrive\\Documentos\\GitHub\\Curso-Dam2\\digitalizacion-productivo\\Proyecto_IA_Harmony_School\\assets\\audio\\voice_scene_1.mp3",
+    "voice_duration": 5.83,
+    "scene_duration": 6.78
+  },
+  {
+    "id": 2,
+    "tag": "CANTO MODERNO",
+    "headline": "DOMINA TU VOZ\nDESDE EL PRIMER DÍA",
+    "subtext": "Técnica vocal · Urbano · Pop · R&B",
+    "caption": "Domina tu voz en nuestras clases de canto moderno, urbano y pop con técnica profesional.",
+    "narration": "Domina tu voz en nuestras clases de canto moderno, urbano y pop, con técnica profesional desde el primer día.",
+    "accent": [
+      236,
+      72,
+      153
+    ],
+    "pad_after": 0.5,
+    "voice_path": "C:\\Users\\kevin\\OneDrive\\Documentos\\GitHub\\Curso-Dam2\\digitalizacion-productivo\\Proyecto_IA_Harmony_School\\assets\\audio\\voice_scene_2.mp3",
+    "voice_duration": 6.19,
+    "scene_duration": 7.04
+  },
+  {
+    "id": 3,
+    "tag": "PRODUCCIÓN MUSICAL",
+    "headline": "CREA TUS PROPIOS\nBEATS EN ESTUDIO",
+    "subtext": "DAW · Sintetizadores · Mezcla y Mastering",
+    "caption": "Aprende producción musical real: crea tus beats, domina los sintetizadores y mezcla tus temas.",
+    "narration": "Aprende producción musical real: crea tus propios beats, domina los sintetizadores y mezcla tus temas como un profesional.",
+    "accent": [
+      6,
+      182,
+      212
+    ],
+    "pad_after": 0.5,
+    "voice_path": "C:\\Users\\kevin\\OneDrive\\Documentos\\GitHub\\Curso-Dam2\\digitalizacion-productivo\\Proyecto_IA_Harmony_School\\assets\\audio\\voice_scene_3.mp3",
+    "voice_duration": 7.39,
+    "scene_duration": 8.24
+  },
+  {
+    "id": 4,
+    "tag": "COMPOSICIÓN",
+    "headline": "CONVIERTE TUS IDEAS\nEN CANCIONES",
+    "subtext": "Letras · Melodías · Identidad artística",
+    "caption": "Da forma a tus ideas en el taller de composición y crea canciones con identidad propia.",
+    "narration": "Da forma a tus ideas en el taller de composición y convierte tus emociones en canciones que conecten.",
+    "accent": [
+      244,
+      63,
+      94
+    ],
+    "pad_after": 0.5,
+    "voice_path": "C:\\Users\\kevin\\OneDrive\\Documentos\\GitHub\\Curso-Dam2\\digitalizacion-productivo\\Proyecto_IA_Harmony_School\\assets\\audio\\voice_scene_4.mp3",
+    "voice_duration": 5.71,
+    "scene_duration": 6.56
+  },
+  {
+    "id": 5,
+    "tag": "PROFESORADO EN ACTIVO",
+    "headline": "APRENDE CON ARTISTAS\nDE LA INDUSTRIA",
+    "subtext": "Ambiente cercano · Grupos reducidos · 100% práctico",
+    "caption": "Aprende junto a profesorado especializado en activo en un ambiente creativo y cercano.",
+    "narration": "Aprende junto a profesorado en activo de la industria musical, en un ambiente cercano, creativo y cien por cien práctico.",
+    "accent": [
+      168,
+      85,
+      247
+    ],
+    "pad_after": 0.5,
+    "voice_path": "C:\\Users\\kevin\\OneDrive\\Documentos\\GitHub\\Curso-Dam2\\digitalizacion-productivo\\Proyecto_IA_Harmony_School\\assets\\audio\\voice_scene_5.mp3",
+    "voice_duration": 6.91,
+    "scene_duration": 7.76
+  },
+  {
+    "id": 6,
+    "tag": "1ª CLASE GRATIS",
+    "headline": "TU SONIDO\nEMPIEZA AQUÍ",
+    "subtext": "Reserva tu clase de prueba gratuita · @harmonyschool",
+    "caption": "Tu sonido empieza aquí. Reserva ya tu primera clase de prueba gratuita en Harmony School.",
+    "narration": "Tu sonido empieza aquí. Reserva ya tu primera clase de prueba gratuita en Harmony School.",
+    "accent": [
+      6,
+      182,
+      212
+    ],
+    "pad_after": 1.2,
+    "voice_path": "C:\\Users\\kevin\\OneDrive\\Documentos\\GitHub\\Curso-Dam2\\digitalizacion-productivo\\Proyecto_IA_Harmony_School\\assets\\audio\\voice_scene_6.mp3",
+    "voice_duration": 6.41,
+    "scene_duration": 7.96
+  }
+]
