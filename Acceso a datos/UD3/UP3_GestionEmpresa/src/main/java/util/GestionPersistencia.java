@@ -1,4 +1,4 @@
-package com.mutxamel.secops.Proyecto.util;
+package util;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;

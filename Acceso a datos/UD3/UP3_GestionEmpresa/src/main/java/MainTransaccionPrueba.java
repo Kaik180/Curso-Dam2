@@ -1,8 +1,6 @@
-package com.mutxamel.secops.Proyecto.app;
-
-import com.mutxamel.secops.Proyecto.util.GestionPersistencia;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityTransaction;
+import util.GestionPersistencia;
 
 public class MainTransaccionPrueba {
 
