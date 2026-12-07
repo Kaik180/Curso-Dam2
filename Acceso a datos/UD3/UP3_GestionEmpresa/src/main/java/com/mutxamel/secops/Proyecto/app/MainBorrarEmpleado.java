@@ -8,11 +8,10 @@ import jakarta.persistence.EntityTransaction;
 public class MainBorrarEmpleado {
 
     public static void main(String[] args) {
-        if (args.length != 1) {
+        if (args.length < 1) {
             System.out.println("ERROR: indicar identificador del empleado.");
             return;
         }
-
         long idEmpleado;
         try {
             idEmpleado = Long.parseLong(args[0]);
@@ -30,10 +29,11 @@ public class MainBorrarEmpleado {
             Empleado empleado = em.find(Empleado.class, idEmpleado);
             if (empleado != null) {
                 em.remove(empleado);
+            } else {
+                System.out.println("No existe el empleado.");
             }
 
             tx.commit();
-            System.out.println(empleado != null ? "Borrado: " + empleado : "No existe el empleado.");
         } catch (Exception e) {
             if (tx != null && tx.isActive()) {
                 tx.rollback();

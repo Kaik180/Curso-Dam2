@@ -15,9 +15,6 @@ public class MainListarDepartamentos {
                     "SELECT d FROM Departamento d", Departamento.class
             ).getResultList();
 
-            if (departamentos.isEmpty()) {
-                System.out.println("No hay departamentos.");
-            }
             for (Departamento depto : departamentos) {
                 System.out.println(depto);
             }

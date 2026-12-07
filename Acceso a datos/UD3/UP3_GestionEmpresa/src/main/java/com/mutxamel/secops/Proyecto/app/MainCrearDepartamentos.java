@@ -26,10 +26,8 @@ public class MainCrearDepartamentos {
             tx.commit();
             System.out.printf("Creados: %s | %s | %s%n", dep1, dep2, dep3);
         } catch (Exception e) {
-            // Reto 1: al repetir la ejecución salta la restricción UNIQUE
             if (tx != null && tx.isActive()) {
                 tx.rollback();
-                System.out.println("Rollback: no se ha guardado ningún departamento.");
             }
             e.printStackTrace();
         } finally {

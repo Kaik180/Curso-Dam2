@@ -15,9 +15,6 @@ public class MainListarEmpleados {
                     "SELECT e FROM Empleado e", Empleado.class
             ).getResultList();
 
-            if (empleados.isEmpty()) {
-                System.out.println("No hay empleados.");
-            }
             for (Empleado empleado : empleados) {
                 System.out.println(empleado);
             }

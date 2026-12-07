@@ -6,62 +6,22 @@
 
 ---
 
-## 📋 1. Descripción del Proyecto
+## Sesión 2
 
-Capa de persistencia de una aplicación de gestión interna de una empresa, desarrollada con
-JPA (Jakarta Persistence), Hibernate 6.6.4 y PostgreSQL.
+### Operaciones realizadas
 
-* **Tarea 0:** proyecto Maven, `persistence.xml` (`up3_pu`), `GestionPersistencia` y `MainHolaMundo`.
-* **Sesión 1:** transacciones con `EntityTransaction` (`MainTransaccionPrueba`).
-* **Sesión 2:** mapeo de `Departamento` y `Empleado`, CRUD completo y consultas JPQL.
+Mapeo de las entidades `Departamento` (tabla `departamentos`) y `Empleado` (tabla `empleados`)
+y operaciones CRUD de ambas, con una consulta JPQL para listar. Base de datos
+`up3_hibernate`; antes de ejecutar, sustituir `TU_CONTRASENA` en `persistence.xml`.
 
-```
-src/main/java/com/mutxamel/secops/Proyecto
-├── app/      Programas Main (cada uno se ejecuta por separado)
-├── modelo/   Entidades: CuentaPrueba, Departamento, Empleado
-└── util/     GestionPersistencia (EntityManagerFactory única)
-src/main/resources/META-INF/persistence.xml
-```
+### Clases, argumentos y resultados
 
----
-
-## 🗄️ 2. Base de Datos (PostgreSQL)
-
-1. Ejecutar `01_crear_bd.sql` en pgAdmin (crea `up3_hibernate`).
-2. Solo para la Sesión 1: ejecutar `02_cuentas_prueba.sql` sobre `up3_hibernate`.
-3. Las tablas `departamentos` y `empleados` las genera Hibernate (`hbm2ddl.auto=update`).
-
----
-
-## ⚙️ 3. Configuración
-
-Copiar `config.example.properties` como `config.properties` (no se sube a Git) y poner la
-contraseña local. Sus valores sustituyen a los de `persistence.xml`:
-
-```properties
-db.url=jdbc:postgresql://localhost:5432/up3_hibernate
-db.user=postgres
-db.password=TU_CLAVE_LOCAL
-```
-
-Abrir la carpeta `UP3_GestionEmpresa` en IntelliJ IDEA (JDK 17 o superior) y pulsar
-**Reload All Maven Projects**.
-
----
-
-## ▶️ 4. Ejecución
-
-Los argumentos se indican en **Run → Edit Configurations → Program arguments**.
-Los ids de la tabla son orientativos: usar los que muestre la consola.
-
-| Clase | Argumentos | Resultado esperado |
+| Clase | Argumentos | Resultado |
 |---|---|---|
 | `MainHolaMundo` | — | `PostgreSQL responde: 1` |
-| `MainTransaccionPrueba` | — | Transfiere 100 € de Ana a Luis (commit) |
-| `MainTransaccionPrueba` | `fallo` | Rollback; los saldos no cambian |
 | `MainCrearDepartamentos` | — | Crea I+D, MARKETING y SISTEMAS |
 | `MainRecuperarDepartamento` | `1` | Muestra I+D |
-| `MainRecuperarDepartamento` | `9999` | No existe |
+| `MainRecuperarDepartamento` | `9999` | No existe departamento con id 9999 |
 | `MainModificarDepartamento` | `2 "MARKETING DIGITAL"` | Cambia el nombre |
 | `MainBorrarDepartamento` | `3` | Borra SISTEMAS |
 | `MainListarDepartamentos` | — | I+D y MARKETING DIGITAL |
@@ -71,21 +31,6 @@ Los ids de la tabla son orientativos: usar los que muestre la consola.
 | `MainBorrarEmpleado` | `3` | Borra a Marta |
 | `MainListarEmpleados` | — | Ana y Luis |
 
-Casos de error: sin argumentos, con `abc` como id o con un id inexistente.
+### Evidencias
 
----
-
-## 🧪 5. Retos de consolidación
-
-1. **Integridad y rollback:** ejecutar `MainCrearDepartamentos` por segunda vez (antes de
-   renombrar o borrar). Salta la restricción `UNIQUE`, se hace `rollback()` y no se guarda nada.
-2. **BigDecimal y `@Transient`:** `Departamento.presupuesto` genera la columna
-   `numeric(10,2)`; `ultimaLectura` no genera columna.
-3. **Validación del esquema:** cambiar temporalmente `hbm2ddl.auto` a `validate`, ejecutar
-   `MainRecuperarDepartamento` y volver a dejarlo en `update`.
-
----
-
-## 📸 6. Evidencias
-
-Pendientes: guardar las capturas de consola y pgAdmin en `docs/img/` y enlazarlas aquí.
+Capturas de consola y pgAdmin en `docs/img/`.

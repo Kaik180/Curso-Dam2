@@ -8,12 +8,11 @@
     <persistence-unit name="up3_pu" transaction-type="RESOURCE_LOCAL">
         <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
 
-        <class>com.mutxamel.secops.Proyecto.modelo.CuentaPrueba</class>
         <class>com.mutxamel.secops.Proyecto.modelo.Departamento</class>
         <class>com.mutxamel.secops.Proyecto.modelo.Empleado</class>
 
         <properties>
-            <!-- Conexión con PostgreSQL (config.properties sobrescribe url, usuario y contraseña) -->
+            <!-- Conexión con PostgreSQL -->
             <property name="jakarta.persistence.jdbc.driver" value="org.postgresql.Driver"/>
             <property name="jakarta.persistence.jdbc.url" value="jdbc:postgresql://localhost:5432/up3_hibernate"/>
             <property name="jakarta.persistence.jdbc.user" value="postgres"/>

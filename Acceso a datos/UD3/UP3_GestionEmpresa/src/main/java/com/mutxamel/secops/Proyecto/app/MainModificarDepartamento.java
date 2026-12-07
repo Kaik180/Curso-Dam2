@@ -8,11 +8,10 @@ import jakarta.persistence.EntityTransaction;
 public class MainModificarDepartamento {
 
     public static void main(String[] args) {
-        if (args.length != 2 || args[1].isBlank()) {
-            System.out.println("ERROR: indicar identificador y nuevo nombre (entre comillas si lleva espacios).");
+        if (args.length < 2) {
+            System.out.println("ERROR: indicar identificador y nuevo nombre del departamento.");
             return;
         }
-
         long idDepto;
         try {
             idDepto = Long.parseLong(args[0]);
@@ -20,7 +19,7 @@ public class MainModificarDepartamento {
             System.out.printf("Identificador incorrecto: %s%n", args[0]);
             return;
         }
-        String nuevoNombre = args[1].trim();
+        String nuevoNombre = args[1];
 
         EntityManager em = GestionPersistencia.crearEntityManager();
         EntityTransaction tx = null;
@@ -30,11 +29,12 @@ public class MainModificarDepartamento {
 
             Departamento depto = em.find(Departamento.class, idDepto);
             if (depto != null) {
-                depto.setNombre(nuevoNombre); // dirty checking: el UPDATE se lanza en el commit
+                depto.setNombre(nuevoNombre);
+            } else {
+                System.out.println("No existe el departamento.");
             }
 
             tx.commit();
-            System.out.println(depto != null ? "Modificado: " + depto : "No existe el departamento.");
         } catch (Exception e) {
             if (tx != null && tx.isActive()) {
                 tx.rollback();
