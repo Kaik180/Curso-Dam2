@@ -20,7 +20,7 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
       context,
       MaterialPageRoute(builder: (context) => const ColoresScreen()),
     );
-    setState(() => color = respuesta);
+    if (respuesta != null) setState(() => color = respuesta);
   }
 
   @override

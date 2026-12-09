@@ -15,7 +15,7 @@
     </properties>
 
     <dependencies>
-        <!-- Hibernate ORM 6 (incluye jakarta.persistence-api) -->
+        <!-- Hibernate ORM 6 -->
         <dependency>
             <groupId>org.hibernate.orm</groupId>
             <artifactId>hibernate-core</artifactId>
