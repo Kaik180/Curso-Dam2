@@ -1,34 +1,53 @@
 import 'package:flutter/material.dart';
-import 'package:proyectito2/widgets/botones_navegacion.dart';
-import 'package:proyectito2/widgets/lista_future_builder.dart';
-import 'package:proyectito2/widgets/lista_provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:proyectito2/providers/elementos_provider.dart';
+import 'package:proyectito2/services/consulta.dart';
 
-// La misma lista de dos formas, una al lado de la otra para compararlas
-class Pantalla3 extends StatelessWidget {
+class Pantalla3 extends ConsumerStatefulWidget {
   const Pantalla3({super.key});
 
   @override
+  ConsumerState<Pantalla3> createState() => _Pantalla3State();
+}
+
+class _Pantalla3State extends ConsumerState<Pantalla3> {
+  final List<Future<String>> _futuros = [];
+
+  @override
   Widget build(BuildContext context) {
+    final elementos = ref.watch(elementosProvider).value ?? [];
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Pantalla 3')),
-      body: const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text('3', style: TextStyle(fontSize: 96)),
-            Flexible(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: ListaProvider()),
-                  Expanded(child: ListaFutureBuilder()),
-                ],
+      body: Center(
+        child: SingleChildScrollView(
+          child: Column(
+            children: [
+              const Text('3'),
+              // Con provider asíncrono
+              ElevatedButton(
+                onPressed: ref.read(elementosProvider.notifier).anadir,
+                child: const Text('Añadir con Provider'),
               ),
-            ),
-          ],
+              for (final elemento in elementos) Text(elemento),
+              // Con FutureBuilder
+              ElevatedButton(
+                onPressed: () => setState(() => _futuros.add(consulta())),
+                child: const Text('Añadir con FutureBuilder'),
+              ),
+              for (final futuro in _futuros)
+                FutureBuilder(
+                  future: futuro,
+                  builder: (context, snapshot) => Text(snapshot.data ?? '...'),
+                ),
+            ],
+          ),
         ),
       ),
-      bottomNavigationBar: const BotonesNavegacion(),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => context.go('/pantalla1'),
+        child: const Icon(Icons.arrow_forward),
+      ),
     );
   }
 }

@@ -28,9 +28,7 @@ class $ProductosTable extends Productos
     'tipo',
     aliasedName,
     false,
-    check: () => ComparableExpr(
-      StringExpressionOperators(tipo).trim().length,
-    ).isBiggerThanValue(0),
+    additionalChecks: GeneratedColumn.checkTextLength(minTextLength: 1),
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
@@ -40,9 +38,7 @@ class $ProductosTable extends Productos
     'nombre',
     aliasedName,
     false,
-    check: () => ComparableExpr(
-      StringExpressionOperators(nombre).trim().length,
-    ).isBiggerThanValue(0),
+    additionalChecks: GeneratedColumn.checkTextLength(minTextLength: 1),
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
@@ -54,9 +50,7 @@ class $ProductosTable extends Productos
     'descripcion',
     aliasedName,
     false,
-    check: () => ComparableExpr(
-      StringExpressionOperators(descripcion).trim().length,
-    ).isBiggerThanValue(0),
+    additionalChecks: GeneratedColumn.checkTextLength(minTextLength: 1),
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
