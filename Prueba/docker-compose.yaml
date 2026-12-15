@@ -1,0 +1,31 @@
+name: "odoo-ejemplo"
+
+services:
+  ejemplo:
+    image: odoo:18
+    #Indicamos que depende de "db", por lo cual debe ser procesada primero "db"
+    depends_on:
+      - dbEjemplo
+    # Accedemos a Odoo mediante http://localhost:8069
+    ports:
+      - 8069:8069
+    volumes:
+      - ./odoo-ejemplo/config/odoo.conf:/etc/odoo/odoo.conf
+      - ./odoo-ejemplo/volumesOdoo/addons:/mnt/extra-addons
+      - ./odoo-ejemplo/volumesOdoo/odoo/filestore:/var/lib/odoo/filestore
+      - ./odoo-ejemplo/volumesOdoo/odoo/sessions:/var/lib/odoo/sessions
+    user: odoo
+    environment:
+      - HOST=dbEjemplo
+      - USER=odoo
+      - PASSWORD=odoo
+    # Es un entorno DEV
+    command: --dev=all 
+  dbEjemplo:
+    image: postgres:15
+    environment:
+      - POSTGRES_PASSWORD=odoo
+      - POSTGRES_USER=odoo
+      - POSTGRES_DB=postgres
+    volumes:
+      - ./odoo-ejemplo/volumesOdoo/dataPostgreSQL:/var/lib/postgresql/data
