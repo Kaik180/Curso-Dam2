@@ -33,12 +33,12 @@ class _Pantalla2State extends ConsumerState<Pantalla2> {
               controller: _controller,
               onChanged: ref.read(nombreProvider.notifier).cambiar,
             ),
+            ElevatedButton(
+              onPressed: () => context.go('/pantalla3'),
+              child: const Text('Siguiente'),
+            ),
           ],
         ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => context.go('/pantalla3'),
-        child: const Icon(Icons.arrow_forward),
       ),
     );
   }

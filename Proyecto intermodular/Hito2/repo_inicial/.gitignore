@@ -1,0 +1,36 @@
+# --- Java / Maven / Gradle ---
+target/
+build/
+*.class
+*.jar
+*.war
+.gradle/
+
+# --- Flutter / Dart ---
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+**/android/.gradle/
+**/android/local.properties
+**/ios/Pods/
+
+# --- IDEs ---
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# --- Secretos y configuración local (nunca subir) ---
+.env
+.env.*
+application-local.properties
+application-local.yml
+*.keystore
+*.jks
+key.properties
+
+# --- Sistema operativo ---
+.DS_Store
+Thumbs.db
+~$*

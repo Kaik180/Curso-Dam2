@@ -12,12 +12,15 @@ class Pantalla1 extends ConsumerWidget {
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: [const Text('1'), Text(ref.watch(nombreProvider))],
+          children: [
+            const Text('1'),
+            Text(ref.watch(nombreProvider)),
+            ElevatedButton(
+              onPressed: () => context.go('/pantalla2'),
+              child: const Text('Siguiente'),
+            ),
+          ],
         ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => context.go('/pantalla2'),
-        child: const Icon(Icons.arrow_forward),
       ),
     );
   }
