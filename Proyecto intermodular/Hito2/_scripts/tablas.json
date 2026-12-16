@@ -1,0 +1,818 @@
+[
+ {
+  "title": "Feedback del Hito 1 y cambios realizados",
+  "headers": [
+   "Observación de la docente",
+   "Qué he cambiado",
+   "Dónde"
+  ],
+  "rows": [
+   [
+    "Documento poco personal, con redacción comercial y aspecto de generado con IA.",
+    "He vuelto a escribir los apartados del Hito 1 con mis propias palabras y de forma más sencilla. He quitado las frases de marketing y las cifras que no puedo justificar.",
+    "Apartado 1"
+   ],
+   [
+    "El MVP abarca demasiado (buscador, auditorías, web con IA, reservas y panel).",
+    "El MVP pasa a ser una aplicación de citas con su API y su base de datos. El buscador en Google Maps, la auditoría, la web con IA y el bot de WhatsApp pasan a ampliaciones futuras.",
+    "2.2"
+   ],
+   [
+    "No se sabe qué programo yo y qué delego en herramientas o servicios de IA.",
+    "Añado un apartado que lo explica y una columna «quién lo hace» en la tabla de tecnologías. El backend, la base de datos y la app los programo yo.",
+    "1.6 y 4.2"
+   ],
+   [
+    "Objetivos poco realistas (web en menos de 60 segundos) y cifras comerciales sin justificar.",
+    "He eliminado esas cifras (60 segundos, 25 €/mes, 800–2.500 € de agencia). Los objetivos nuevos son comprobables con pruebas.",
+    "2.1"
+   ],
+   [
+    "No existe caso de uso ni diagrama UML.",
+    "He hecho el diagrama de casos de uso y he descrito el caso principal y dos más.",
+    "3"
+   ],
+   [
+    "Riesgos: revisar protección de datos, información de Google Maps y límites de las API externas.",
+    "He añadido riesgos sobre protección de datos (R4), condiciones de uso de Google Maps (R5) y APIs externas (R6).",
+    "2.5"
+   ]
+  ]
+ },
+ {
+  "title": "Comparación con soluciones parecidas",
+  "headers": [
+   "Alternativa",
+   "Qué hace",
+   "Diferencia con mi proyecto"
+  ],
+  "rows": [
+   [
+    "Agenda en papel o WhatsApp",
+    "Es lo que usan muchos negocios pequeños hoy. No cuesta nada.",
+    "No muestra huecos libres ni evita solapamientos; el comerciante contesta a mano."
+   ],
+   [
+    "Calendly",
+    "Herramienta general para reservar reuniones con huecos libres.",
+    "No está pensada para un catálogo de servicios con duración y precio de un comercio."
+   ],
+   [
+    "Treatwell",
+    "Plataforma de reservas de belleza y bienestar con muchos negocios.",
+    "El negocio depende de la plataforma y de sus condiciones. Mi proyecto es una app propia y pequeña, y además es una aplicación para aprender y demostrar lo programado en el ciclo."
+   ]
+  ]
+ },
+ {
+  "title": "Objetivos SMART revisados",
+  "headers": [
+   "ID",
+   "Objetivo (específico)",
+   "Cómo se mide",
+   "Alcanzable y relevante",
+   "Plazo"
+  ],
+  "rows": [
+   [
+    "O1",
+    "Programar una API REST con Spring Boot con CRUD de servicios, horarios y citas, y con registro y login con JWT para dos roles.",
+    "Todos los endpoints del plan están en Swagger y devuelven los códigos HTTP correctos en las pruebas.",
+    "Es lo visto en Acceso a Datos y es el núcleo del proyecto.",
+    "Hito 3"
+   ],
+   [
+    "O2",
+    "Guardar los datos en MySQL con las cinco tablas del modelo y pruebas de persistencia.",
+    "Las pruebas T1 a T18 del plan se ejecutan y pasan.",
+    "Tamaño de modelo pequeño; practica integridad referencial.",
+    "Hito 3"
+   ],
+   [
+    "O3",
+    "Evitar que dos clientes reserven el mismo hueco.",
+    "Una prueba lanza varias reservas simultáneas a la misma franja y solo una se confirma (T12).",
+    "Requisito real de una agenda y encaja con Programación de Servicios y Procesos.",
+    "Hito 3"
+   ],
+   [
+    "O4",
+    "Hacer una app Flutter con login, servicios, reserva, mis citas y agenda del comerciante.",
+    "Los dos flujos principales (cliente reserva, comerciante confirma) se completan de principio a fin en un móvil o emulador Android.",
+    "Parto de la app de demostración del Hito 1, que tiene pantallas con datos de ejemplo.",
+    "Entrega final"
+   ],
+   [
+    "O5",
+    "Desplegar la API en la nube y mantener el trabajo en un repositorio de GitHub con commits regulares.",
+    "La API responde por HTTPS desde fuera de mi ordenador; el historial muestra commits repartidos por semanas.",
+    "Hay proveedores con plan gratuito; se prueba pronto para evitar sorpresas.",
+    "Entrega final"
+   ]
+  ]
+ },
+ {
+  "title": "Requisitos funcionales",
+  "headers": [
+   "ID",
+   "Tipo",
+   "Requisito",
+   "Prioridad"
+  ],
+  "rows": [
+   [
+    "RF-01",
+    "Funcional",
+    "El sistema permitirá registrar usuarios con email y contraseña, con rol cliente o comerciante.",
+    "Alta"
+   ],
+   [
+    "RF-02",
+    "Funcional",
+    "El sistema permitirá iniciar sesión y devolverá un token JWT con caducidad.",
+    "Alta"
+   ],
+   [
+    "RF-03",
+    "Funcional",
+    "El sistema permitirá al comerciante crear y editar los datos de su negocio.",
+    "Alta"
+   ],
+   [
+    "RF-04",
+    "Funcional",
+    "El sistema permitirá al comerciante crear, editar y eliminar servicios con nombre, descripción, duración y precio.",
+    "Alta"
+   ],
+   [
+    "RF-05",
+    "Funcional",
+    "El sistema permitirá al comerciante definir su horario semanal de atención.",
+    "Alta"
+   ],
+   [
+    "RF-06",
+    "Funcional",
+    "El sistema permitirá al cliente consultar los servicios de un negocio.",
+    "Alta"
+   ],
+   [
+    "RF-07",
+    "Funcional",
+    "El sistema permitirá al cliente consultar los huecos libres de un servicio en un día.",
+    "Alta"
+   ],
+   [
+    "RF-08",
+    "Funcional",
+    "El sistema permitirá al cliente reservar una cita en un hueco libre.",
+    "Alta"
+   ],
+   [
+    "RF-09",
+    "Funcional",
+    "El sistema impedirá reservar un hueco ya ocupado, también cuando lleguen peticiones simultáneas.",
+    "Alta"
+   ],
+   [
+    "RF-10",
+    "Funcional",
+    "El sistema permitirá al cliente consultar y cancelar sus propias citas.",
+    "Media"
+   ],
+   [
+    "RF-11",
+    "Funcional",
+    "El sistema permitirá al comerciante consultar su agenda por día y cambiar el estado de una cita.",
+    "Alta"
+   ],
+   [
+    "RF-12",
+    "Funcional",
+    "El sistema cancelará de forma automática las citas pendientes que el comerciante no confirme en un plazo configurable.",
+    "Baja"
+   ]
+  ]
+ },
+ {
+  "title": "Requisitos no funcionales",
+  "headers": [
+   "ID",
+   "Tipo",
+   "Requisito",
+   "Prioridad"
+  ],
+  "rows": [
+   [
+    "RNF-01",
+    "Seguridad",
+    "Las contraseñas se guardarán cifradas con BCrypt y nunca en texto claro.",
+    "Alta"
+   ],
+   [
+    "RNF-02",
+    "Seguridad",
+    "Un cliente solo podrá ver sus citas y un comerciante solo las de su negocio; el acceso a datos ajenos estará bloqueado.",
+    "Alta"
+   ],
+   [
+    "RNF-03",
+    "Protección de datos",
+    "Solo se guardarán los datos necesarios (nombre, email y teléfono) y el usuario podrá borrar su cuenta. Las pruebas usarán datos ficticios.",
+    "Alta"
+   ],
+   [
+    "RNF-04",
+    "Rendimiento",
+    "La consulta de huecos libres responderá en menos de 2 segundos en el entorno de pruebas. Es un valor objetivo que mediré; si no se cumple, lo revisaré.",
+    "Media"
+   ],
+   [
+    "RNF-05",
+    "Usabilidad",
+    "Reservar una cita requerirá pocos pasos y los errores se explicarán con mensajes comprensibles.",
+    "Media"
+   ],
+   [
+    "RNF-06",
+    "Accesibilidad",
+    "La app cuidará el contraste, el tamaño del texto y las etiquetas, siguiendo los criterios WCAG 2.1 AA (W3C, 2018).",
+    "Media"
+   ],
+   [
+    "RNF-07",
+    "Mantenibilidad",
+    "El backend tendrá arquitectura por capas, la API estará documentada con OpenAPI y habrá pruebas automáticas.",
+    "Media"
+   ],
+   [
+    "RNF-08",
+    "Configuración",
+    "Las claves y datos de conexión irán en variables de entorno y no se subirán al repositorio.",
+    "Alta"
+   ],
+   [
+    "RNF-09",
+    "Sostenibilidad",
+    "Las listas se paginarán, las respuestas llevarán solo los datos necesarios y la app no cargará imágenes pesadas.",
+    "Baja"
+   ]
+  ]
+ },
+ {
+  "title": "Riesgos del proyecto",
+  "headers": [
+   "ID",
+   "Tipo",
+   "Riesgo",
+   "Grav.",
+   "Motivo",
+   "Medida preventiva"
+  ],
+  "rows": [
+   [
+    "R1",
+    "Técnico",
+    "Dos clientes reservan el mismo hueco.",
+    "Alta",
+    "Dos peticiones a la vez pueden pasar la comprobación antes de que se guarde ninguna.",
+    "Transacción con bloqueo al reservar y prueba con varios hilos (T12)."
+   ],
+   [
+    "R2",
+    "Técnico",
+    "Errores al calcular los huecos libres.",
+    "Media",
+    "Hay muchos casos límite: fin de jornada, duraciones que no caben, citas contiguas.",
+    "Pruebas unitarias de los casos límite antes de conectar la app."
+   ],
+   [
+    "R3",
+    "Técnico",
+    "Fallos en la autenticación y los permisos.",
+    "Alta",
+    "Hay datos personales y un error deja ver citas de otros.",
+    "Usar Spring Security y BCrypt, sin inventar criptografía; pruebas de permisos (T5, T6, T13, T15)."
+   ],
+   [
+    "R4",
+    "Protección de datos",
+    "Tratamiento de datos personales de clientes.",
+    "Alta",
+    "Se guardan nombre, email y teléfono, que son datos personales según el RGPD (Reglamento 2016/679).",
+    "Guardar solo lo necesario, usar HTTPS, permitir borrar la cuenta, incluir un aviso de privacidad básico y probar solo con datos ficticios."
+   ],
+   [
+    "R5",
+    "API externa",
+    "Condiciones de uso de Google Maps.",
+    "Media",
+    "Si en el futuro uso Places, sus condiciones limitan cómo se pueden guardar sus datos y hay cuotas de uso.",
+    "Queda fuera del MVP. Antes de usarla revisaré las condiciones, limitaré la clave y no guardaré datos que no pueda guardar."
+   ],
+   [
+    "R6",
+    "API externa",
+    "Límites, coste o cambios de las API de IA y WhatsApp.",
+    "Baja",
+    "Tienen cuotas, precios y condiciones que cambian.",
+    "No dependo de ellas en el MVP; si se añaden, irán detrás de una interfaz propia para poder cambiarlas."
+   ],
+   [
+    "R7",
+    "Gestión",
+    "No llegar a tiempo.",
+    "Alta",
+    "El proyecto convive con otros módulos y yo trabajo solo.",
+    "MVP pequeño, sprints cortos, prioridades MoSCoW y lo no esencial al final."
+   ],
+   [
+    "R8",
+    "Gestión",
+    "Curva de aprendizaje de Spring Security y de conectar Flutter con la API.",
+    "Media",
+    "Son partes nuevas para mí.",
+    "Hacer pronto un flujo completo de punta a punta (por ejemplo login) y ampliar a partir de ahí."
+   ],
+   [
+    "R9",
+    "Técnico",
+    "Límites del plan gratuito de la nube.",
+    "Media",
+    "La base de datos o el servidor gratuito pueden dormirse o tener límites.",
+    "Probar el despliegue pronto y tener un plan B (ejecutar en local para la demo)."
+   ]
+  ]
+ },
+ {
+  "title": "Descripción del caso de uso CU-01 Reservar cita",
+  "headers": [
+   "Campo",
+   "Descripción"
+  ],
+  "rows": [
+   [
+    "Caso de uso",
+    "CU-01 Reservar cita"
+   ],
+   [
+    "Actor",
+    "Cliente"
+   ],
+   [
+    "Precondición",
+    "El cliente tiene sesión iniciada y el negocio tiene al menos un servicio y un horario definidos."
+   ],
+   [
+    "Flujo principal",
+    "1) El cliente abre un negocio y ve sus servicios. 2) Elige un servicio. 3) Elige un día. 4) El sistema muestra los huecos libres. 5) El cliente elige un hueco y confirma. 6) El sistema guarda la cita como PENDIENTE y la muestra en «Mis citas»."
+   ],
+   [
+    "Flujos alternativos",
+    "A) Otro cliente reserva el mismo hueco antes: el sistema responde con un error 409 y la app propone elegir otro hueco. B) No quedan huecos ese día: se muestra un mensaje y se puede elegir otro día. C) La sesión ha caducado: se pide iniciar sesión de nuevo."
+   ],
+   [
+    "Postcondición",
+    "Existe una cita en estado PENDIENTE y ese hueco deja de aparecer como libre."
+   ]
+  ]
+ },
+ {
+  "title": "Tecnologías del proyecto",
+  "headers": [
+   "Componente",
+   "Tecnología",
+   "Para qué la uso",
+   "Quién lo hace"
+  ],
+  "rows": [
+   [
+    "App móvil",
+    "Flutter (Dart)",
+    "Pantallas, navegación, formularios y llamadas a la API.",
+    "Lo programo yo"
+   ],
+   [
+    "Backend",
+    "Java con Spring Boot",
+    "API REST, reglas de negocio y validaciones.",
+    "Lo programo yo"
+   ],
+   [
+    "Seguridad",
+    "Spring Security, JWT y BCrypt",
+    "Login, roles y cifrado de contraseñas.",
+    "Lo configuro y programo yo con la librería"
+   ],
+   [
+    "Persistencia",
+    "Spring Data JPA (Hibernate)",
+    "Acceso a la base de datos desde Java.",
+    "Lo programo yo (entidades y repositorios)"
+   ],
+   [
+    "Base de datos",
+    "MySQL",
+    "Guardar usuarios, negocios, servicios, horarios y citas.",
+    "La diseño yo; el gestor es MySQL"
+   ],
+   [
+    "Documentación de la API",
+    "OpenAPI / Swagger UI (springdoc)",
+    "Describir y probar los endpoints.",
+    "Se genera a partir de mi código"
+   ],
+   [
+    "Pruebas",
+    "JUnit 5, Mockito y MockMvc",
+    "Pruebas unitarias y de integración.",
+    "Las programo yo"
+   ],
+   [
+    "Control de versiones",
+    "Git y GitHub",
+    "Historial del proyecto y copia en la nube.",
+    "Lo uso yo"
+   ],
+   [
+    "Despliegue",
+    "Proveedor cloud por decidir",
+    "Publicar la API y la base de datos.",
+    "Lo configuro yo"
+   ]
+  ]
+ },
+ {
+  "title": "Relaciones y cardinalidades",
+  "headers": [
+   "Relación",
+   "Cardinalidad",
+   "Explicación"
+  ],
+  "rows": [
+   [
+    "Usuario – Negocio",
+    "1:N",
+    "Un comerciante puede ser propietario de varios negocios, aunque en el MVP uso uno."
+   ],
+   [
+    "Negocio – Servicio",
+    "1:N",
+    "Un negocio ofrece varios servicios y cada servicio es de un solo negocio."
+   ],
+   [
+    "Negocio – Horario",
+    "1:N",
+    "Un negocio tiene varios tramos horarios, por ejemplo uno por día."
+   ],
+   [
+    "Usuario – Cita",
+    "1:N",
+    "Un cliente puede reservar muchas citas; cada cita es de un solo cliente."
+   ],
+   [
+    "Servicio – Cita",
+    "1:N",
+    "Un servicio puede estar en muchas citas; cada cita es de un solo servicio."
+   ]
+  ]
+ },
+ {
+  "title": "Funcionalidades y tablas necesarias",
+  "headers": [
+   "Funcionalidad",
+   "Tablas que intervienen"
+  ],
+  "rows": [
+   [
+    "Registro y login (RF-01, RF-02)",
+    "usuario"
+   ],
+   [
+    "Negocio, servicios y horario (RF-03 a RF-05)",
+    "negocio, servicio, horario"
+   ],
+   [
+    "Consultar servicios y huecos libres (RF-06, RF-07)",
+    "servicio, horario, cita (para ver las ocupadas)"
+   ],
+   [
+    "Reservar y cancelar (RF-08 a RF-10)",
+    "cita, servicio, usuario"
+   ],
+   [
+    "Agenda del comerciante (RF-11, RF-12)",
+    "cita, servicio, negocio"
+   ]
+  ]
+ },
+ {
+  "title": "Pantallas del prototipo",
+  "headers": [
+   "ID",
+   "Pantalla",
+   "Rol",
+   "Elementos principales"
+  ],
+  "rows": [
+   [
+    "P1",
+    "Inicio de sesión",
+    "Ambos",
+    "Email, contraseña, botón Entrar, enlace a registro, mensaje de error."
+   ],
+   [
+    "P2",
+    "Registro",
+    "Ambos",
+    "Nombre, email, teléfono, contraseña, elección de rol, botón Crear cuenta."
+   ],
+   [
+    "P3",
+    "Servicios del negocio",
+    "Cliente",
+    "Lista de tarjetas con nombre, duración y precio; botón Reservar."
+   ],
+   [
+    "P4",
+    "Elegir día y hueco",
+    "Cliente",
+    "Selector de día, lista de huecos libres, botón Continuar."
+   ],
+   [
+    "P5",
+    "Confirmar reserva",
+    "Cliente",
+    "Resumen de servicio, día y hora; campo de notas; botón Confirmar."
+   ],
+   [
+    "P6",
+    "Mis citas",
+    "Cliente",
+    "Lista de citas con estado, botón Cancelar con confirmación."
+   ],
+   [
+    "P7",
+    "Agenda",
+    "Comerciante",
+    "Selector de día, citas por hora con estado."
+   ],
+   [
+    "P8",
+    "Detalle de cita",
+    "Comerciante",
+    "Datos del cliente y botones Confirmar, Cancelar y Completar."
+   ],
+   [
+    "P9",
+    "Mis servicios",
+    "Comerciante",
+    "Lista de servicios, botón Añadir, formulario de servicio."
+   ],
+   [
+    "P10",
+    "Horario semanal",
+    "Comerciante",
+    "Un tramo por día con hora de inicio y de fin."
+   ]
+  ]
+ },
+ {
+  "title": "Sprints previstos",
+  "headers": [
+   "Sprint",
+   "Periodo",
+   "Contenido"
+  ],
+  "rows": [
+   [
+    "Sprint 1",
+    "Enero",
+    "Proyecto Spring Boot, base de datos, registro y login con JWT, negocio, servicios y horario (B1 a B3)."
+   ],
+   [
+    "Sprint 2",
+    "Enero – febrero",
+    "Huecos libres, reservar con control de concurrencia, mis citas, cancelar y agenda en la API; pruebas y Swagger (B4 a B7, B10, B11)."
+   ],
+   [
+    "Sprint 3",
+    "Febrero – marzo",
+    "App Flutter del cliente: login, servicios, reserva y mis citas (B8)."
+   ],
+   [
+    "Sprint 4",
+    "Marzo – abril",
+    "App del comerciante, tarea programada, despliegue en la nube y pruebas finales (B9, B12, B13)."
+   ]
+  ]
+ },
+ {
+  "title": "Product Backlog inicial",
+  "headers": [
+   "ID",
+   "Tarjeta del Product Backlog",
+   "Prioridad",
+   "Sprint"
+  ],
+  "rows": [
+   [
+    "B1",
+    "Registro y login con JWT y dos roles",
+    "Imprescindible",
+    "1"
+   ],
+   [
+    "B2",
+    "CRUD de negocio y servicios",
+    "Imprescindible",
+    "1"
+   ],
+   [
+    "B3",
+    "Horario semanal del negocio",
+    "Imprescindible",
+    "1"
+   ],
+   [
+    "B4",
+    "Cálculo de huecos libres de un día",
+    "Imprescindible",
+    "2"
+   ],
+   [
+    "B5",
+    "Reservar cita con control de reservas simultáneas",
+    "Imprescindible",
+    "2"
+   ],
+   [
+    "B6",
+    "Mis citas y cancelar cita",
+    "Imprescindible",
+    "2"
+   ],
+   [
+    "B7",
+    "Agenda del comerciante y cambio de estado",
+    "Imprescindible",
+    "2"
+   ],
+   [
+    "B8",
+    "App Flutter del cliente",
+    "Imprescindible",
+    "3"
+   ],
+   [
+    "B9",
+    "App Flutter del comerciante",
+    "Imprescindible",
+    "4"
+   ],
+   [
+    "B10",
+    "Documentación OpenAPI",
+    "Importante",
+    "2"
+   ],
+   [
+    "B11",
+    "Pruebas unitarias y de integración (continuo)",
+    "Imprescindible",
+    "1 a 4"
+   ],
+   [
+    "B12",
+    "Despliegue de la API en la nube",
+    "Importante",
+    "4"
+   ],
+   [
+    "B13",
+    "Tarea programada de citas caducadas",
+    "Opcional",
+    "4"
+   ]
+  ]
+ },
+ {
+  "title": "Plan de pruebas previsto del MVP",
+  "headers": [
+   "ID",
+   "Tipo",
+   "Acción / datos de entrada",
+   "Resultado esperado"
+  ],
+  "rows": [
+   [
+    "T1",
+    "Integración",
+    "Registrar un usuario con datos válidos.",
+    "Respuesta 201; el usuario se guarda y la contraseña no se guarda en claro."
+   ],
+   [
+    "T2",
+    "Integración",
+    "Registrar un email que ya existe.",
+    "Error 409 con mensaje claro."
+   ],
+   [
+    "T3",
+    "Integración",
+    "Iniciar sesión con credenciales correctas.",
+    "Respuesta 200 con token JWT."
+   ],
+   [
+    "T4",
+    "Integración",
+    "Iniciar sesión con contraseña incorrecta.",
+    "Error 401 sin indicar qué dato falla."
+   ],
+   [
+    "T5",
+    "Integración",
+    "Pedir un endpoint protegido sin token.",
+    "Error 401."
+   ],
+   [
+    "T6",
+    "Integración",
+    "Un cliente intenta crear un servicio.",
+    "Error 403 (rol no permitido)."
+   ],
+   [
+    "T7",
+    "Unitaria",
+    "Crear un servicio con duración 0 o precio negativo.",
+    "Error 400 con el campo incorrecto indicado."
+   ],
+   [
+    "T8",
+    "Unitaria",
+    "Calcular huecos libres de un día con horario y citas existentes.",
+    "Lista de huecos que respeta el horario, la duración y las citas."
+   ],
+   [
+    "T9",
+    "Unitaria",
+    "Calcular huecos de un día en el que el negocio cierra.",
+    "Lista vacía."
+   ],
+   [
+    "T10",
+    "Integración",
+    "Reservar un hueco libre.",
+    "Respuesta 201; cita en estado PENDIENTE."
+   ],
+   [
+    "T11",
+    "Integración",
+    "Reservar un hueco ya ocupado.",
+    "Error 409; no se crea la cita."
+   ],
+   [
+    "T12",
+    "Concurrencia",
+    "Lanzar varias reservas a la vez para el mismo hueco.",
+    "Solo una se crea; las demás reciben 409."
+   ],
+   [
+    "T13",
+    "Integración",
+    "Un cliente consulta una cita de otro cliente.",
+    "Acceso denegado (403 o 404)."
+   ],
+   [
+    "T14",
+    "Integración",
+    "El cliente cancela su cita.",
+    "Estado CANCELADA y el hueco vuelve a estar libre."
+   ],
+   [
+    "T15",
+    "Integración",
+    "Un comerciante confirma una cita de su negocio y otra de un negocio ajeno.",
+    "La suya pasa a CONFIRMADA; la ajena da 403."
+   ],
+   [
+    "T16",
+    "Unitaria",
+    "Reservar un hueco en una fecha pasada.",
+    "Error 400."
+   ],
+   [
+    "T17",
+    "Integración",
+    "Ejecutar la tarea programada con una cita pendiente caducada.",
+    "La cita pasa a CANCELADA."
+   ],
+   [
+    "T18",
+    "Fallo de servicio",
+    "Parar la base de datos y pedir una reserva desde la app.",
+    "La app muestra un error controlado y conserva lo que el usuario había escrito; la API no se cae."
+   ]
+  ]
+ }
+]

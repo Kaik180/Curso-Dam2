@@ -40,13 +40,13 @@ class _Pantalla3State extends ConsumerState<Pantalla3> {
                   future: futuro,
                   builder: (context, snapshot) => Text(snapshot.data ?? '...'),
                 ),
+              ElevatedButton(
+                onPressed: () => context.go('/pantalla1'),
+                child: const Text('Siguiente'),
+              ),
             ],
           ),
         ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => context.go('/pantalla1'),
-        child: const Icon(Icons.arrow_forward),
       ),
     );
   }
