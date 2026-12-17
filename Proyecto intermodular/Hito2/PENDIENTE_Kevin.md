@@ -8,13 +8,13 @@ Entrega: viernes 18 de diciembre de 2026, en Aules (PDF + DOCX de la memoria y a
 - [ ] Revisar portada: título original, título descriptivo, titulación, apellidos y nombre, DNI, convocatoria y fecha.
 
 ## 2. Figma
-- [ ] Crear el prototipo con las pantallas P1 a P10 de la tabla 11 y conectarlas (flujos del apartado 6.2).
+- [ ] Crear el prototipo con las pantallas P1 a P12 de la tabla 11 y conectarlas (flujos del apartado 6.2).
 - [ ] Compartir en modo presentación, con enlace accesible **sin pedir permisos**.
 - [ ] Pegar el enlace y las capturas en el apartado 6 de la memoria.
 
 ## 3. Trello
 - [ ] Crear el tablero con las listas: Product Backlog, Sprint Backlog, Pendiente, En curso, Hecho.
-- [ ] Crear una tarjeta por cada fila de la tabla 13 (B1 a B13) con etiqueta MoSCoW y fecha.
+- [ ] Crear una tarjeta por cada fila de la tabla 13 (B1 a B15) con etiqueta MoSCoW y fecha.
 - [ ] Dar acceso a la docente (s.dianezjuan@edu.gva.es), pegar el enlace y una captura en el apartado 7.3.
 
 ## 4. GitHub (repositorio privado)

@@ -14,7 +14,7 @@
    ],
    [
     "El MVP abarca demasiado (buscador, auditorías, web con IA, reservas y panel).",
-    "El MVP pasa a ser una aplicación de citas con su API y su base de datos. El buscador en Google Maps, la auditoría, la web con IA y el bot de WhatsApp pasan a ampliaciones futuras.",
+    "El MVP pasa a ser la web del negocio generada con IA y una aplicación de citas, con su API y su base de datos. La importación desde Google Maps, la auditoría y el bot de WhatsApp pasan a ampliaciones futuras. La web con IA se queda porque es el núcleo de la idea.",
     "2.2"
    ],
    [
@@ -61,6 +61,11 @@
     "Treatwell",
     "Plataforma de reservas de belleza y bienestar con muchos negocios.",
     "El negocio depende de la plataforma y de sus condiciones. Mi proyecto es una app propia y pequeña, y además es una aplicación para aprender y demostrar lo programado en el ciclo."
+   ],
+   [
+    "Wix",
+    "Creación de páginas web.",
+    "Parte de los datos del negocio y añade sus herramientas de trabajo, como la app de citas."
    ]
   ]
  },
@@ -83,22 +88,22 @@
    ],
    [
     "O2",
-    "Guardar los datos en MySQL con las cinco tablas del modelo y pruebas de persistencia.",
-    "Las pruebas T1 a T18 del plan se ejecutan y pasan.",
+    "Guardar los datos en MySQL con las seis tablas del modelo y pruebas de persistencia.",
+    "Las pruebas T1 a T22 del plan se ejecutan y pasan.",
     "Tamaño de modelo pequeño; practica integridad referencial.",
     "Hito 3"
    ],
    [
     "O3",
-    "Evitar que dos clientes reserven el mismo hueco.",
+    "Evitar que dos clientes finales reserven el mismo hueco.",
     "Una prueba lanza varias reservas simultáneas a la misma franja y solo una se confirma (T12).",
     "Requisito real de una agenda y encaja con Programación de Servicios y Procesos.",
     "Hito 3"
    ],
    [
     "O4",
-    "Hacer una app Flutter con login, servicios, reserva, mis citas y agenda del comerciante.",
-    "Los dos flujos principales (cliente reserva, comerciante confirma) se completan de principio a fin en un móvil o emulador Android.",
+    "Hacer una app Flutter con login, servicios, reserva, mis citas, agenda del comerciante y pantallas para generar y publicar la web.",
+    "Los dos flujos principales (el cliente final reserva y el comerciante confirma, y el comerciante genera y publica su web) se completan de principio a fin en un móvil o emulador Android.",
     "Parto de la app de demostración del Hito 1, que tiene pantallas con datos de ejemplo.",
     "Entrega final"
    ],
@@ -107,6 +112,13 @@
     "Desplegar la API en la nube y mantener el trabajo en un repositorio de GitHub con commits regulares.",
     "La API responde por HTTPS desde fuera de mi ordenador; el historial muestra commits repartidos por semanas.",
     "Hay proveedores con plan gratuito; se prueba pronto para evitar sorpresas.",
+    "Entrega final"
+   ],
+   [
+    "O6",
+    "Generar con IA la web de un negocio a partir de sus datos y publicarla para que se pueda ver por su enlace.",
+    "Con los datos de un negocio de prueba, la API devuelve una web con sus servicios y precios que se puede publicar y ver sin iniciar sesión (T19 a T22).",
+    "Un modelo de IA ya hecho redacta el texto y yo programo la integración. Se prueba pronto por los límites de la API.",
     "Entrega final"
    ]
   ]
@@ -123,7 +135,7 @@
    [
     "RF-01",
     "Funcional",
-    "El sistema permitirá registrar usuarios con email y contraseña, con rol cliente o comerciante.",
+    "El sistema permitirá registrar usuarios con email y contraseña, con rol comerciante o cliente final.",
     "Alta"
    ],
    [
@@ -153,19 +165,19 @@
    [
     "RF-06",
     "Funcional",
-    "El sistema permitirá al cliente consultar los servicios de un negocio.",
+    "El sistema permitirá al cliente final consultar los servicios de un negocio.",
     "Alta"
    ],
    [
     "RF-07",
     "Funcional",
-    "El sistema permitirá al cliente consultar los huecos libres de un servicio en un día.",
+    "El sistema permitirá al cliente final consultar los huecos libres de un servicio en un día.",
     "Alta"
    ],
    [
     "RF-08",
     "Funcional",
-    "El sistema permitirá al cliente reservar una cita en un hueco libre.",
+    "El sistema permitirá al cliente final reservar una cita en un hueco libre.",
     "Alta"
    ],
    [
@@ -177,7 +189,7 @@
    [
     "RF-10",
     "Funcional",
-    "El sistema permitirá al cliente consultar y cancelar sus propias citas.",
+    "El sistema permitirá al cliente final consultar y cancelar sus propias citas.",
     "Media"
    ],
    [
@@ -191,6 +203,18 @@
     "Funcional",
     "El sistema cancelará de forma automática las citas pendientes que el comerciante no confirme en un plazo configurable.",
     "Baja"
+   ],
+   [
+    "RF-13",
+    "Funcional",
+    "El sistema permitirá al comerciante generar con IA la web de su negocio a partir de sus datos (nombre, dirección, servicios con precio y horario).",
+    "Alta"
+   ],
+   [
+    "RF-14",
+    "Funcional",
+    "El sistema permitirá al comerciante revisar y editar la web generada, volver a generarla y publicarla; una web publicada se podrá ver por su enlace sin iniciar sesión.",
+    "Alta"
    ]
   ]
  },
@@ -212,19 +236,19 @@
    [
     "RNF-02",
     "Seguridad",
-    "Un cliente solo podrá ver sus citas y un comerciante solo las de su negocio; el acceso a datos ajenos estará bloqueado.",
+    "Un cliente final solo podrá ver sus citas y un comerciante solo las de su negocio; el acceso a datos ajenos estará bloqueado.",
     "Alta"
    ],
    [
     "RNF-03",
     "Protección de datos",
-    "Solo se guardarán los datos necesarios (nombre, email y teléfono) y el usuario podrá borrar su cuenta. Las pruebas usarán datos ficticios.",
+    "Solo se guardarán los datos necesarios (nombre, email y teléfono) y el usuario podrá borrar su cuenta. Las pruebas usarán datos ficticios. A la IA solo se enviarán los datos públicos del negocio, nunca datos personales de los clientes finales.",
     "Alta"
    ],
    [
     "RNF-04",
     "Rendimiento",
-    "La consulta de huecos libres responderá en menos de 2 segundos en el entorno de pruebas. Es un valor objetivo que mediré; si no se cumple, lo revisaré.",
+    "La consulta de huecos libres responderá en menos de 2 segundos en el entorno de pruebas. Es un valor objetivo que mediré; si no se cumple, lo revisaré. La generación de la web puede tardar más, así que la app mostrará un aviso de carga.",
     "Media"
    ],
    [
@@ -248,7 +272,7 @@
    [
     "RNF-08",
     "Configuración",
-    "Las claves y datos de conexión irán en variables de entorno y no se subirán al repositorio.",
+    "Las claves y datos de conexión (también la clave de la API de IA) irán en variables de entorno y no se subirán al repositorio.",
     "Alta"
    ],
    [
@@ -256,6 +280,12 @@
     "Sostenibilidad",
     "Las listas se paginarán, las respuestas llevarán solo los datos necesarios y la app no cargará imágenes pesadas.",
     "Baja"
+   ],
+   [
+    "RNF-10",
+    "Uso de la IA",
+    "El comerciante podrá revisar y editar el texto generado antes de publicarlo, y la web generada se guardará para no repetir llamadas innecesarias a la IA.",
+    "Media"
    ]
   ]
  },
@@ -273,7 +303,7 @@
    [
     "R1",
     "Técnico",
-    "Dos clientes reservan el mismo hueco.",
+    "Dos clientes finales reservan el mismo hueco.",
     "Alta",
     "Dos peticiones a la vez pueden pasar la comprobación antes de que se guarde ninguna.",
     "Transacción con bloqueo al reservar y prueba con varios hilos (T12)."
@@ -297,7 +327,7 @@
    [
     "R4",
     "Protección de datos",
-    "Tratamiento de datos personales de clientes.",
+    "Tratamiento de datos personales de clientes finales y comerciantes.",
     "Alta",
     "Se guardan nombre, email y teléfono, que son datos personales según el RGPD (Reglamento 2016/679).",
     "Guardar solo lo necesario, usar HTTPS, permitir borrar la cuenta, incluir un aviso de privacidad básico y probar solo con datos ficticios."
@@ -313,10 +343,10 @@
    [
     "R6",
     "API externa",
-    "Límites, coste o cambios de las API de IA y WhatsApp.",
-    "Baja",
-    "Tienen cuotas, precios y condiciones que cambian.",
-    "No dependo de ellas en el MVP; si se añaden, irán detrás de una interfaz propia para poder cambiarlas."
+    "Fallos, límites o coste de la API del modelo de IA.",
+    "Media",
+    "Es un servicio externo con cuotas y precios que cambian, y puede fallar o tardar.",
+    "Usar el plan gratuito, guardar la web generada para no repetir llamadas, poner la IA detrás de una interfaz propia para poder cambiar de modelo, probar con la IA simulada y devolver un error controlado si falla (T21)."
    ],
    [
     "R7",
@@ -341,6 +371,22 @@
     "Media",
     "La base de datos o el servidor gratuito pueden dormirse o tener límites.",
     "Probar el despliegue pronto y tener un plan B (ejecutar en local para la demo)."
+   ],
+   [
+    "R10",
+    "Calidad",
+    "La IA inventa o redacta mal el contenido de la web.",
+    "Media",
+    "Un modelo puede añadir datos que el negocio no tiene o usar un tono que no encaja.",
+    "Enviar solo los datos del negocio, pedir que no invente información y que el comerciante revise y edite antes de publicar."
+   ],
+   [
+    "R11",
+    "API externa",
+    "Coste o cambios de la API de WhatsApp.",
+    "Baja",
+    "Tiene cuotas, precios y condiciones que cambian.",
+    "Queda fuera del MVP; si se añade, irá detrás de una interfaz propia."
    ]
   ]
  },
@@ -357,19 +403,19 @@
    ],
    [
     "Actor",
-    "Cliente"
+    "Cliente final"
    ],
    [
     "Precondición",
-    "El cliente tiene sesión iniciada y el negocio tiene al menos un servicio y un horario definidos."
+    "El cliente final tiene sesión iniciada y el negocio tiene al menos un servicio y un horario definidos."
    ],
    [
     "Flujo principal",
-    "1) El cliente abre un negocio y ve sus servicios. 2) Elige un servicio. 3) Elige un día. 4) El sistema muestra los huecos libres. 5) El cliente elige un hueco y confirma. 6) El sistema guarda la cita como PENDIENTE y la muestra en «Mis citas»."
+    "1) El cliente final abre un negocio y ve sus servicios. 2) Elige un servicio. 3) Elige un día. 4) El sistema muestra los huecos libres. 5) El cliente final elige un hueco y confirma. 6) El sistema guarda la cita como PENDIENTE y la muestra en «Mis citas»."
    ],
    [
     "Flujos alternativos",
-    "A) Otro cliente reserva el mismo hueco antes: el sistema responde con un error 409 y la app propone elegir otro hueco. B) No quedan huecos ese día: se muestra un mensaje y se puede elegir otro día. C) La sesión ha caducado: se pide iniciar sesión de nuevo."
+    "A) Otro cliente final reserva el mismo hueco antes: el sistema responde con un error 409 y la app propone elegir otro hueco. B) No quedan huecos ese día: se muestra un mensaje y se puede elegir otro día. C) La sesión ha caducado: se pide iniciar sesión de nuevo."
    ],
    [
     "Postcondición",
@@ -413,8 +459,14 @@
    [
     "Base de datos",
     "MySQL",
-    "Guardar usuarios, negocios, servicios, horarios y citas.",
+    "Guardar usuarios, negocios, servicios, horarios, citas y páginas web.",
     "La diseño yo; el gestor es MySQL"
+   ],
+   [
+    "Inteligencia artificial",
+    "API de un modelo de IA (por ejemplo Gemini)",
+    "Redactar el contenido de la web a partir de los datos del negocio.",
+    "Lo uso ya hecho; programo yo la integración"
    ],
    [
     "Documentación de la API",
@@ -468,12 +520,17 @@
    [
     "Usuario – Cita",
     "1:N",
-    "Un cliente puede reservar muchas citas; cada cita es de un solo cliente."
+    "Un cliente final puede reservar muchas citas; cada cita es de un solo cliente final."
    ],
    [
     "Servicio – Cita",
     "1:N",
     "Un servicio puede estar en muchas citas; cada cita es de un solo servicio."
+   ],
+   [
+    "Negocio – Página web",
+    "1:1",
+    "Un negocio tiene una página web y cada página web es de un solo negocio."
    ]
   ]
  },
@@ -503,6 +560,10 @@
    [
     "Agenda del comerciante (RF-11, RF-12)",
     "cita, servicio, negocio"
+   ],
+   [
+    "Generar, editar y publicar la web (RF-13, RF-14)",
+    "pagina_web, negocio, servicio, horario"
    ]
   ]
  },
@@ -530,25 +591,25 @@
    [
     "P3",
     "Servicios del negocio",
-    "Cliente",
+    "Cliente final",
     "Lista de tarjetas con nombre, duración y precio; botón Reservar."
    ],
    [
     "P4",
     "Elegir día y hueco",
-    "Cliente",
+    "Cliente final",
     "Selector de día, lista de huecos libres, botón Continuar."
    ],
    [
     "P5",
     "Confirmar reserva",
-    "Cliente",
+    "Cliente final",
     "Resumen de servicio, día y hora; campo de notas; botón Confirmar."
    ],
    [
     "P6",
     "Mis citas",
-    "Cliente",
+    "Cliente final",
     "Lista de citas con estado, botón Cancelar con confirmación."
    ],
    [
@@ -561,7 +622,7 @@
     "P8",
     "Detalle de cita",
     "Comerciante",
-    "Datos del cliente y botones Confirmar, Cancelar y Completar."
+    "Datos del cliente final y botones Confirmar, Cancelar y Completar."
    ],
    [
     "P9",
@@ -574,6 +635,18 @@
     "Horario semanal",
     "Comerciante",
     "Un tramo por día con hora de inicio y de fin."
+   ],
+   [
+    "P11",
+    "Generar mi web",
+    "Comerciante",
+    "Botón Generar con aviso de carga, vista previa, edición del texto y botones Regenerar y Publicar."
+   ],
+   [
+    "P12",
+    "Web del negocio",
+    "Cualquiera",
+    "Página publicada con la información, los servicios y los precios del negocio; se ve en el navegador sin iniciar sesión."
    ]
   ]
  },
@@ -598,12 +671,12 @@
    [
     "Sprint 3",
     "Febrero – marzo",
-    "App Flutter del cliente: login, servicios, reserva y mis citas (B8)."
+    "Generación de la web con IA en la API (B14) y app Flutter del cliente final: login, servicios, reserva y mis citas (B8)."
    ],
    [
     "Sprint 4",
     "Marzo – abril",
-    "App del comerciante, tarea programada, despliegue en la nube y pruebas finales (B9, B12, B13)."
+    "App del comerciante con las pantallas de la web (B9, B15), tarea programada, despliegue en la nube y pruebas finales (B12, B13)."
    ]
   ]
  },
@@ -660,7 +733,7 @@
    ],
    [
     "B8",
-    "App Flutter del cliente",
+    "App Flutter del cliente final",
     "Imprescindible",
     "3"
    ],
@@ -692,6 +765,18 @@
     "B13",
     "Tarea programada de citas caducadas",
     "Opcional",
+    "4"
+   ],
+   [
+    "B14",
+    "Generación de la web con IA en la API (integración, borrador, publicar y ver)",
+    "Imprescindible",
+    "3"
+   ],
+   [
+    "B15",
+    "Pantallas Flutter para generar, editar y publicar la web",
+    "Imprescindible",
     "4"
    ]
   ]
@@ -738,7 +823,7 @@
    [
     "T6",
     "Integración",
-    "Un cliente intenta crear un servicio.",
+    "Un cliente final intenta crear un servicio.",
     "Error 403 (rol no permitido)."
    ],
    [
@@ -780,13 +865,13 @@
    [
     "T13",
     "Integración",
-    "Un cliente consulta una cita de otro cliente.",
+    "Un cliente final consulta una cita de otro cliente final.",
     "Acceso denegado (403 o 404)."
    ],
    [
     "T14",
     "Integración",
-    "El cliente cancela su cita.",
+    "El cliente final cancela su cita.",
     "Estado CANCELADA y el hueco vuelve a estar libre."
    ],
    [
@@ -812,6 +897,30 @@
     "Fallo de servicio",
     "Parar la base de datos y pedir una reserva desde la app.",
     "La app muestra un error controlado y conserva lo que el usuario había escrito; la API no se cae."
+   ],
+   [
+    "T19",
+    "Integración",
+    "Generar la web de un negocio con servicios y horario (con la IA simulada).",
+    "Respuesta 200; la web queda en BORRADOR y su contenido incluye los servicios y los precios del negocio."
+   ],
+   [
+    "T20",
+    "Integración",
+    "Un comerciante intenta generar o publicar la web de un negocio ajeno.",
+    "Error 403."
+   ],
+   [
+    "T21",
+    "Fallo de servicio",
+    "Generar la web con la API de IA caída o con el tiempo de espera agotado.",
+    "Error controlado; la API no se cae y se conserva la web anterior."
+   ],
+   [
+    "T22",
+    "Integración",
+    "Ver la web de un negocio sin iniciar sesión, publicada y en borrador.",
+    "La publicada devuelve 200; la que está en BORRADOR devuelve 404."
    ]
   ]
  }

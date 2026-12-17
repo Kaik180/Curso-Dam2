@@ -99,9 +99,9 @@ def casos_de_uso():
 
     # sistema
     d.rounded_rectangle([480, 40, 1520, 950], radius=24, outline=BLUE, width=4, fill=(250, 252, 255))
-    text_c(d, (1000, 80), "LeadCraft AI · App de citas (MVP)", f(36, True), BLUE)
+    text_c(d, (1000, 80), "LeadCraft AI · Web con IA y app de citas (MVP)", f(36, True), BLUE)
 
-    stick(d, 220, 430, "Cliente")
+    stick(d, 220, 430, "Cliente final")
     stick(d, 1780, 430, "Comerciante")
 
     ucs = {
@@ -112,6 +112,7 @@ def casos_de_uso():
         "cancelar": (800, 790, "Cancelar cita", False),
         "gServ": (1230, 340, "Gestionar servicios\ny horarios", False),
         "agenda": (1230, 490, "Gestionar agenda\n(confirmar, cancelar,\ncompletar)", False),
+        "genWeb": (1230, 640, "Generar, revisar y\npublicar la web con IA", True),
     }
     rx, ry = 200, 62
     for key, (cx, cy, label, main) in ucs.items():
@@ -133,7 +134,7 @@ def casos_de_uso():
     for k in ["serv", "reservar", "misCitas", "cancelar"]:
         cy = ucs[k][1]
         link((280, max(380, min(540, cy - 40))), k)
-    for k in ["gServ", "agenda"]:
+    for k in ["gServ", "agenda", "genWeb"]:
         cy = ucs[k][1]
         link((1720, max(380, min(540, cy - 40))), k)
 
@@ -144,7 +145,7 @@ def casos_de_uso():
     # ampliaciones
     dashed_rect(d, (480, 1010, 1520, 1320), GREY, width=3)
     text_c(d, (1000, 1045), "Ampliaciones futuras (fuera del MVP)", f(30, True), GREY)
-    ext = [(710, 1180, "Auditoría de\ncomercios (Maps)"), (1000, 1180, "Generar web\ncon IA"), (1290, 1180, "Bot de\nWhatsApp")]
+    ext = [(710, 1180, "Importar datos\nde Google Maps"), (1000, 1180, "Recordatorios\nautomáticos"), (1290, 1180, "Bot de\nWhatsApp")]
     for cx, cy, label in ext:
         # elipse discontinua simulada con segmentos
         for a in range(0, 360, 10):
@@ -157,9 +158,9 @@ def casos_de_uso():
 
     # leyenda
     d.ellipse([60, 1340, 140, 1390], fill=GREEN_BG, outline=GREEN, width=4)
-    d.text((160, 1365), "Caso de uso principal (Hito 1, revisado)", font=f(26), fill=INK, anchor="lm")
+    d.text((160, 1365), "Casos de uso principales del MVP", font=f(26), fill=INK, anchor="lm")
     d.ellipse([60, 1395, 140, 1435], fill=BLUE_BG, outline=BLUE, width=3)
-    d.text((160, 1415), "Casos de uso del MVP", font=f(26), fill=INK, anchor="lm")
+    d.text((160, 1415), "Resto de casos de uso del MVP", font=f(26), fill=INK, anchor="lm")
 
     img.save(os.path.join(OUT, "casos_uso.png"))
 
@@ -185,23 +186,22 @@ def arquitectura():
     d = ImageDraw.Draw(img)
 
     # marco de la nube
-    d.rounded_rectangle([760, 60, 1960, 900], radius=26, outline=ORANGE, width=4, fill=ORANGE_BG)
+    d.rounded_rectangle([760, 60, 1960, 910], radius=26, outline=ORANGE, width=4, fill=ORANGE_BG)
     d.text((790, 100), "Servidor en la nube (proveedor por decidir en el Hito 3)", font=f(30, True), fill=ORANGE, anchor="lm")
 
     # cliente
     box(d, (40, 260, 520, 720), "App móvil (Flutter)",
-        ["Pantallas: login, servicios,", "reservar, mis citas, agenda", "", "Estado: Provider", "Cliente HTTP (paquete http)", "Token JWT en almacenamiento", "seguro del dispositivo"],
+        ["Pantallas: login, servicios,", "reservar, mis citas, agenda,", "generar y publicar la web", "", "Estado: Provider", "Cliente HTTP (paquete http)", "Token JWT en almacenamiento", "seguro del dispositivo"],
         BLUE_BG, BLUE)
 
     # API
-    d.rounded_rectangle([810, 150, 1500, 860], radius=18, fill=(255, 255, 255), outline=GREEN, width=4)
+    d.rounded_rectangle([810, 150, 1500, 880], radius=18, fill=(255, 255, 255), outline=GREEN, width=4)
     d.text((1155, 190), "API REST (Spring Boot, Java)", font=f(32, True), fill=GREEN, anchor="mm")
     layers = [
         ("Seguridad: Spring Security + JWT + BCrypt", 250),
-        ("Controladores REST (/api/...)", 360),
-        ("Servicios: reglas de negocio\n(solapamiento de citas, estados)", 470),
-        ("Repositorios (Spring Data JPA)", 600),
-        ("Tarea programada (@Scheduled):\ncancelar citas pendientes caducadas", 720),
+        ("Controladores REST (/api/...)\ny web pública del negocio", 360),
+        ("Servicios: reglas de negocio\n(solapamiento de citas, estados)", 490),
+        ("Repositorios (Spring Data JPA)", 620),
     ]
     for label, y in layers:
         h = 90 if "\n" in label else 70
@@ -211,10 +211,16 @@ def arquitectura():
         ya = layers[i][1] + (110 if "\n" in layers[i][0] else 90)
         yb = layers[i + 1][1]
         arrow(d, (1155, ya), (1155, yb), color=GREEN, width=3, head_size=14)
+    arrow(d, (1155, 710), (1155, 740), color=GREEN, width=3, head_size=14)
+    # última fila: tarea programada + cliente de IA
+    for x1, x2, label in ((850, 1150, "Tarea programada\n(@Scheduled): cancelar\ncitas pendientes caducadas"),
+                          (1160, 1460, "Cliente de IA:\ngenera la web con los\ndatos del negocio")):
+        d.rounded_rectangle([x1, 740, x2, 850], radius=10, fill=GREEN_BG, outline=GREEN, width=2)
+        text_c(d, ((x1 + x2) // 2, 795), label, f(22), INK, spacing=2)
 
     # BD
     box(d, (1580, 540, 1930, 740), "Base de datos MySQL",
-        ["usuario, negocio, servicio,", "horario, cita", "Restricciones e índices"], (255, 255, 255), ORANGE, line_size=24)
+        ["usuario, negocio, servicio,", "horario, cita, pagina_web", "Restricciones e índices"], (255, 255, 255), ORANGE, line_size=24)
 
     # documentacion
     d.rounded_rectangle([1580, 770, 1930, 860], radius=14, fill=(255, 255, 255), outline=GREY, width=3)
@@ -230,16 +236,23 @@ def arquitectura():
     d.text((1540, 705), "JDBC", font=f(24, True), fill=INK, anchor="mm")
 
     # ampliaciones
-    dashed_rect(d, (810, 960, 1960, 1180), GREY, width=3)
-    for i, t in enumerate(["Google Maps /\nPlaces API", "Gemini API (generación\nde contenido)", "WhatsApp Business"]):
-        x = 850 + i * 370
-        d.rounded_rectangle([x, 990, x + 340, 1080], radius=12, outline=GREY, width=3, fill="white")
-        text_c(d, (x + 170, 1035), t, f(24), GREY, spacing=2)
-        arrow(d, (x + 170, 990), ((1000, 1155, 1300)[i], 860), color=GREY, width=3, dashed=True, head_size=16)
-    d.text((840, 1135), "Ampliaciones futuras (no forman parte del MVP)", font=f(28, True), fill=GREY, anchor="lm")
+    # servicio externo del MVP: modelo de IA
+    d.rounded_rectangle([1140, 990, 1480, 1100], radius=14, fill="white", outline=ORANGE, width=4)
+    text_c(d, (1310, 1045), "API del modelo de IA\n(Gemini, servicio externo)", f(25, True), ORANGE, spacing=2)
+    arrow(d, (1310, 850), (1310, 990), color=INK, width=4, head_size=18)
+    d.text((1330, 940), "HTTPS · JSON", font=f(24, True), fill=INK, anchor="lm")
+
+    # ampliaciones
+    dashed_rect(d, (1530, 960, 1980, 1180), GREY, width=3)
+    for i, t in enumerate(["Google Maps /\nPlaces API", "WhatsApp\nBusiness"]):
+        x = 1545 + i * 215
+        d.rounded_rectangle([x, 990, x + 200, 1080], radius=12, outline=GREY, width=3, fill="white")
+        text_c(d, (x + 100, 1035), t, f(23), GREY, spacing=2)
+        arrow(d, (x + 100, 990), (1455 + i * 10, 880), color=GREY, width=3, dashed=True, head_size=16)
+    text_c(d, (1755, 1135), "Ampliaciones futuras\n(fuera del MVP)", f(25, True), GREY, spacing=2)
 
     # usuarios
-    text_c(d, (280, 170), "Cliente y comerciante usan\nla misma app (el rol decide\nlas pantallas)", f(26, italic=True), GREY, spacing=2)
+    text_c(d, (280, 170), "Comerciante y cliente final\nusan la misma app (el rol\ndecide las pantallas)", f(26, italic=True), GREY, spacing=2)
 
     img.save(os.path.join(OUT, "arquitectura.png"))
 
@@ -271,10 +284,11 @@ def er():
     w = 480
 
     horario = entidad(d, 760, 30, w, "HORARIO", [("id", "PK"), ("negocio_id", "FK"), ("dia_semana (1-7)", ""), ("hora_inicio", ""), ("hora_fin", "")])
-    usuario = entidad(d, 20, 440, w, "USUARIO", [("id", "PK"), ("nombre", ""), ("email (único)", ""), ("password_hash", ""), ("telefono", ""), ("rol (CLIENTE | COMERCIANTE)", "")])
+    usuario = entidad(d, 20, 440, w, "USUARIO", [("id", "PK"), ("nombre", ""), ("email (único)", ""), ("password_hash", ""), ("telefono", ""), ("rol", "")])
     negocio = entidad(d, 760, 440, w, "NEGOCIO", [("id", "PK"), ("propietario_id", "FK"), ("nombre", ""), ("direccion", ""), ("telefono", "")])
     servicio = entidad(d, 1500, 440, w, "SERVICIO", [("id", "PK"), ("negocio_id", "FK"), ("nombre", ""), ("descripcion", ""), ("duracion_min", ""), ("precio", "")])
-    cita = entidad(d, 760, 940, w, "CITA", [("id", "PK"), ("cliente_id", "FK"), ("servicio_id", "FK"), ("inicio", ""), ("fin", ""), ("estado", ""), ("notas", ""), ("creada_en", "")])
+    cita = entidad(d, 760, 940, w, "CITA", [("id", "PK"), ("cliente_final_id", "FK"), ("servicio_id", "FK"), ("inicio", ""), ("fin", ""), ("estado", ""), ("notas", ""), ("creada_en", "")])
+    entidad(d, 1500, 30, w, "PAGINA_WEB", [("id", "PK"), ("negocio_id (único)", "FK"), ("contenido", ""), ("estado", ""), ("generada_en", "")])
 
     def rel(p1, p2, l1, l2, label, label_pos, off1=(0, 0), off2=(0, 0)):
         d.line([p1, p2], fill=INK, width=4)
@@ -287,6 +301,7 @@ def er():
     rel((1000, 440), (1000, 336), "1", "N", "define", (1000, 388), (-30, -18), (-30, 18))
     rel((500, 600), (760, 600), "1", "N", "es propietario de", (630, 640), (28, -26), (-28, -26))
     rel((1240, 600), (1500, 600), "1", "N", "ofrece", (1370, 640), (28, -26), (-28, -26))
+    rel((1240, 480), (1560, 336), "1", "1", "tiene su", (1400, 408), (28, -24), (-30, 26))
     rel((260, 792), (760, 1080), "1", "N", "reserva", (500, 960), (-28, 26), (-26, -30))
     rel((1740, 792), (1240, 1080), "1", "N", "se reserva en", (1500, 960), (28, 26), (26, -30))
 

@@ -26,24 +26,26 @@ def write(rel, text):
 
 write("README.md", """# LeadCraft AI
 
-Aplicación móvil de reservas de citas para pequeños negocios locales. Proyecto Intermodular de 2º DAM (curso 2026/2027).
+Plataforma para que un negocio pequeño tenga su web generada con IA y su app de citas. Proyecto Intermodular de 2º DAM (curso 2026/2027).
 
 **Autor:** Muñoz Córcoles, Kevin
 
 ## Objetivo
 
-Que un negocio con cita previa (barbería, peluquería, fisioterapia, taller) pueda mostrar sus servicios y que sus clientes
-reserven un hueco libre desde el móvil. El comerciante ve su agenda y confirma, cancela o completa las citas.
+Que un negocio con cita previa (barbería, peluquería, fisioterapia, taller) tenga su página web generada con IA a partir de
+sus datos y una app para gestionar sus citas. El comerciante (quien contrata el servicio) publica su web y ve su agenda; sus
+clientes finales consultan los servicios y reservan un hueco libre desde el móvil.
 
 ## Alcance (MVP)
 
-- Registro e inicio de sesión con dos roles: cliente y comerciante.
+- Registro e inicio de sesión con dos roles: comerciante y cliente final.
 - El comerciante gestiona su negocio, sus servicios y su horario semanal.
-- El cliente consulta servicios y huecos libres, reserva, cancela y ve sus citas.
+- El comerciante genera con IA la web de su negocio, la revisa, la edita y la publica; cualquiera puede verla por su enlace.
+- El cliente final consulta servicios y huecos libres, reserva, cancela y ve sus citas.
 - El comerciante ve su agenda y cambia el estado de las citas.
 - Control de reservas simultáneas: un hueco no puede reservarse dos veces.
 
-Quedan fuera del MVP (ampliaciones): auditoría de comercios con Google Maps, generación de webs con IA, bot de WhatsApp,
+Quedan fuera del MVP (ampliaciones): importar datos desde Google Maps, auditoría de comercios, bot de WhatsApp,
 recordatorios, varios profesionales por negocio y pagos.
 
 ## Tecnologías previstas
@@ -53,6 +55,7 @@ recordatorios, varios profesionales por negocio y pagos.
 | App móvil | Flutter (Dart) |
 | API REST | Java + Spring Boot, Spring Security (JWT), Spring Data JPA |
 | Base de datos | MySQL |
+| IA | API de un modelo de IA (por ejemplo Gemini), detrás de una interfaz propia |
 | Documentación de la API | OpenAPI / Swagger UI |
 | Pruebas | JUnit 5, Mockito, MockMvc |
 | Despliegue | Proveedor cloud por decidir |
@@ -143,13 +146,13 @@ Entrega: viernes 18 de diciembre de 2026, en Aules (PDF + DOCX de la memoria y a
 - [ ] Revisar portada: título original, título descriptivo, titulación, apellidos y nombre, DNI, convocatoria y fecha.
 
 ## 2. Figma
-- [ ] Crear el prototipo con las pantallas P1 a P10 de la tabla 11 y conectarlas (flujos del apartado 6.2).
+- [ ] Crear el prototipo con las pantallas P1 a P12 de la tabla 11 y conectarlas (flujos del apartado 6.2).
 - [ ] Compartir en modo presentación, con enlace accesible **sin pedir permisos**.
 - [ ] Pegar el enlace y las capturas en el apartado 6 de la memoria.
 
 ## 3. Trello
 - [ ] Crear el tablero con las listas: Product Backlog, Sprint Backlog, Pendiente, En curso, Hecho.
-- [ ] Crear una tarjeta por cada fila de la tabla 13 (B1 a B13) con etiqueta MoSCoW y fecha.
+- [ ] Crear una tarjeta por cada fila de la tabla 13 (B1 a B15) con etiqueta MoSCoW y fecha.
 - [ ] Dar acceso a la docente (s.dianezjuan@edu.gva.es), pegar el enlace y una captura en el apartado 7.3.
 
 ## 4. GitHub (repositorio privado)
